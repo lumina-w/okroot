@@ -1,0 +1,28 @@
+name: Security Node
+
+# Thin caller. Logic in lumina-w/engineering-standards: the dependency audit of
+# the pnpm workspace (web, ui, page, docs) on every PR, on pushes to the
+# integration branches and weekly (Monday 06:00 UTC, 01:00 COT). Its own file so
+# the job is `audit` and the check is `audit / pnpm-audit`, as rules/flow.json
+# names it. pnpm audit reads the root lockfile, so nothing is installed on the
+# runner. Informational (blocking: false) until the current findings are fixed.
+on:
+  push:
+    branches: [dev, stg, main]
+  pull_request:
+    branches: [dev, stg, main]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-node.yml@v1.15.8
+    with:
+      runner-label: ubuntu-latest
+      package-manager: pnpm
+      node-version-file: .nvmrc
+      install-command: ':'
