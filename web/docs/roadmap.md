@@ -69,7 +69,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **`validate-pr-base` types**: no `auto_merge_enabled`.
 - [ ] **Product CI**: local `ci.yml` (job `Lint · typecheck · test · build` runs `pnpm install` on the host, plus `Build production image`) instead of `shared-ci-vite-react.yml`.
-- [ ] **gitleaks on PR and push**: PR only (in `ci.yml`).
+- [x] **gitleaks on PR and push**: `ci.yml` on PRs, `security.yml` on pushes.
 - [ ] **Claude Code Review**: fails on promotion PR #179 (run `47955204231`: "A bot acted on this pull request, but its author does not have write access").
 
 ### 5. Promotion and release
@@ -113,7 +113,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### Security testing
 
-- [ ] **gitleaks on PR and push**: PR only.
+- [x] **gitleaks on PR and push**: `ci.yml` on PRs, `security.yml` on pushes.
 - [ ] **Trivy `CRITICAL` and `HIGH`**: `CRITICAL` only.
 - [ ] **DAST**: no caller.
 
