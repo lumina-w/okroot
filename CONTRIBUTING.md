@@ -129,6 +129,15 @@ The `api` jobs run only when `api/` changed, `deploy / scripts` only when
 `deploy/` changed, `workspace` only when the pnpm workspace changed. `gate`, the only required check, needs all of them and
 fails when one failed or was cancelled; a skipped job passes.
 
+Security runs outside `ci.yml`, on every pull request, every push to `dev`,
+`stg` and `main` and every Monday:
+
+| Workflow | Checks |
+|---|---|
+| `codeql.yml` | `analyze / analyze` (Python, `api/`) and `analyze-js / analyze` (JavaScript and TypeScript) |
+| `security.yml` | `audit / pip-audit` and `audit / bandit` (`api/`); `secrets` runs gitleaks on pushes and the weekly run |
+| `security-node.yml` | `audit / pnpm-audit`: high and critical advisories of the pnpm workspace; reports, never blocks |
+
 ## Review
 
 Pull requests into `dev` merge automatically once the required checks are
