@@ -71,7 +71,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **`validate-pr-base` types**: no `auto_merge_enabled`.
 - [ ] **Product CI**: local `ci.yml` job `Typecheck & build` (`pnpm install` on the host) instead of `shared-ci-astro.yml`.
-- [ ] **Weekly Node audit**: `shared-security-audit-node.yml` runs only inside `ci.yml` (push and PR); no `security.yml` and no Monday schedule.
+- [x] **Weekly Node audit**: `security-node.yml` audits the pnpm workspace on PRs, pushes and every Monday.
 - [ ] **Claude Code Review**: fails on promotion PR #145 and on `chore/adopt-engineering-standards`.
 - [ ] **Promotion PR #145 also failed CI**: its checks show failed `audit / npm-audit`, `ci / gate`, `gitleaks` and `Typecheck & build` runs next to later passing ones (23 CI runs cancelled since 2026-12-06).
 

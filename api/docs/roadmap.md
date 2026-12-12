@@ -149,7 +149,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **`validate-pr-base` caller**: its `types` lack `auto_merge_enabled` (line 7). Add it.
 - [ ] **Product CI through the shared workflows**: `ci.yml` runs local copies of the api jobs (`api / lint`, `api / migrations`, `api / tests`, `api / production image`) under the monorepo `gate` instead of calling `shared-ci-django.yml`. Replace them with the shared caller (`test-image-target: dev`, `working-directory: api`).
-- [ ] **`gitleaks` on every PR and push**: it runs only inside `ci.yml`, on `pull_request`. Add a push trigger.
+- [x] **`gitleaks` on every PR and push**: `ci.yml` scans each PR; the `secrets` job of `security.yml` scans every push to `dev`, `stg` and `main` and the full history weekly.
 - [ ] **Claude Code Review skips bots and passes on human PRs**: it fails on every PR the automerge App touched (human PR `docs/product-catalog-roadmap`, run `47956477841`, "non-human actor: lumina-w-automerge"; agent PR #192; promotion PR #191). Fix in `lumina-w/agents` (allowed bots) or the caller.
 
 ### 5. Promotion and release
@@ -187,5 +187,5 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### Security testing
 
-- [ ] **gitleaks on PR and push**: PR only (see section 4).
+- [x] **gitleaks on PR and push**: see section 4.
 - [ ] **DAST**: baseline after the `stg` deploy and a full weekly scan on `stg`, signed in: no `shared-dast-zap.yml` caller and no `DAST_AUTH_*`.

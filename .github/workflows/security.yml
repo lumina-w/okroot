@@ -1,8 +1,9 @@
 name: Security
 
-# Thin caller. Logic in lumina-w/engineering-standards: dependency audit on every PR,
-# on pushes to the integration branches and weekly, so a new advisory surfaces
-# without waiting for the next change.
+# Thin caller. Logic in lumina-w/engineering-standards: the api dependency audit
+# on every PR, on pushes to the integration branches and weekly, so a new
+# advisory surfaces without waiting for the next change, plus a secret scan of
+# every push. The pnpm audit is in security-node.yml.
 on:
   push:
     branches: [dev, stg, main]
@@ -23,3 +24,16 @@ jobs:
       python-version-file: api/.python-version
       working-directory: api
       uv-lock: true
+
+  # ci.yml scans each pull request; this scans what lands on dev, stg and
+  # main (a direct push, a merge from a fork) and the full history weekly.
+  secrets:
+    if: github.event_name != 'pull_request'
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v1.15.8
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      runner-label: ubuntu-latest
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
