@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   audit:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-python.yml@v1.15.8
+    uses: lumina-w/engineering-standards/.github/workflows/shared-security-audit-python.yml@v3.1.2
     with:
       runner-label: ubuntu-latest
       python-version-file: api/.python-version
@@ -29,7 +29,7 @@ jobs:
   # main (a direct push, a merge from a fork) and the full history weekly.
   secrets:
     if: github.event_name != 'pull_request'
-    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v1.15.8
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v3.1.2
     permissions:
       contents: read
       pull-requests: read
