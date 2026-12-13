@@ -361,7 +361,7 @@ okroot/
 │   ├── pyproject.toml    # Dependencies, Ruff and project config; api version
 │   └── uv.lock           # Hashed lockfile; `make lock` refreshes it
 ├── web/                  # The web component: React + Vite PWA and Capacitor app (see web/README.md)
-├── ui/                   # @lumina-w/okroot-ui: tokens, brand files, fonts, Tailwind theme and components (see ui/README.md)
+├── ui/                   # @okroot/ui: tokens, brand files, fonts, Tailwind theme and components (see ui/README.md)
 ├── page/                 # The landing page (Astro), deployed by Vercel (see page/README.md)
 ├── docs/                 # Public customer docs site, Astro (publication pending, see docs/roadmap.md)
 ├── deploy/               # Everything the VPS runs

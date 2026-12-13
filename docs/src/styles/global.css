@@ -1,4 +1,4 @@
 @import "tailwindcss";
-@import "@lumina-w/okroot-ui/theme.css";
-@import "@lumina-w/okroot-ui/fonts.css";
+@import "@okroot/ui/theme.css";
+@import "@okroot/ui/fonts.css";
 @source "../../../ui/src"; /* allow-parent-path: Tailwind @source only takes a path relative to this file */

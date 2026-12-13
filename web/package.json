@@ -27,7 +27,7 @@
     "storybook:build": "echo 'web storybook:build: not applicable'"
   },
   "dependencies": {
-    "@lumina-w/okroot-ui": "workspace:^1.0.0-rc.0",
+    "@okroot/ui": "workspace:^1.0.0-rc.0",
     "@capacitor/android": "^8.6.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.0",

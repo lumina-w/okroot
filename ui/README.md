@@ -1,4 +1,4 @@
-# @lumina-w/okroot-ui
+# @okroot/ui
 
 The okroot design system: foundation tokens (`src/tokens/tokens.json`, guide in
 [`docs/tokens.md`](docs/tokens.md)), the brand files and fonts, the Tailwind v4 theme
@@ -9,17 +9,17 @@ and is never published to a registry.
 
 ## Using it
 
-`web` depends on it as `"@lumina-w/okroot-ui": "workspace:^1.0.0-rc.0"` and builds it
+`web` depends on it as `"@okroot/ui": "workspace:^1.0.0-rc.0"` and builds it
 from source; there is no build step here.
 
 ```ts
-import { Button, Sheet } from "@lumina-w/okroot-ui";
+import { Button, Sheet } from "@okroot/ui";
 ```
 
 ```css
 @import "tailwindcss";
-@import "@lumina-w/okroot-ui/theme.css";
-@import "@lumina-w/okroot-ui/fonts.css";
+@import "@okroot/ui/theme.css";
+@import "@okroot/ui/fonts.css";
 @source "../../../ui/src"; /* allow-parent-path: Tailwind @source only takes a path relative to the importing CSS file */
 ```
 
@@ -42,16 +42,16 @@ Run from the repository root:
 
 | Command | What it does |
 | --- | --- |
-| `pnpm --filter @lumina-w/okroot-ui run tokens:build` | Regenerates `tokens.css` and `typography.css` from `tokens.json` |
-| `pnpm --filter @lumina-w/okroot-ui run tokens:check` | Fails when the generated CSS is out of date |
-| `pnpm --filter @lumina-w/okroot-ui run brand:sync` | Copies the brand files to `web/`, `page/` and `docs/` public folders |
-| `pnpm --filter @lumina-w/okroot-ui run brand:check` | Fails when one of those copies differs from the library |
-| `pnpm --filter @lumina-w/okroot-ui run lint` | ESLint over `src/` |
-| `pnpm --filter @lumina-w/okroot-ui run typecheck` | TypeScript, no emit |
-| `pnpm --filter @lumina-w/okroot-ui run test` | Vitest (happy-dom) |
-| `pnpm dev --filter=@lumina-w/okroot-ui` | Storybook at http://localhost:6016 |
-| `pnpm --filter @lumina-w/okroot-ui run storybook:build` | Static Storybook in `ui/storybook-static/` |
-| `pnpm --filter @lumina-w/okroot-ui run test:a11y` | WCAG 2.2 AA audit (Playwright + axe) of every story in the built Storybook; run `storybook:build` first |
+| `pnpm --filter @okroot/ui run tokens:build` | Regenerates `tokens.css` and `typography.css` from `tokens.json` |
+| `pnpm --filter @okroot/ui run tokens:check` | Fails when the generated CSS is out of date |
+| `pnpm --filter @okroot/ui run brand:sync` | Copies the brand files to `web/`, `page/` and `docs/` public folders |
+| `pnpm --filter @okroot/ui run brand:check` | Fails when one of those copies differs from the library |
+| `pnpm --filter @okroot/ui run lint` | ESLint over `src/` |
+| `pnpm --filter @okroot/ui run typecheck` | TypeScript, no emit |
+| `pnpm --filter @okroot/ui run test` | Vitest (happy-dom) |
+| `pnpm dev --filter=@okroot/ui` | Storybook at http://localhost:6016 |
+| `pnpm --filter @okroot/ui run storybook:build` | Static Storybook in `ui/storybook-static/` |
+| `pnpm --filter @okroot/ui run test:a11y` | WCAG 2.2 AA audit (Playwright + axe) of every story in the built Storybook; run `storybook:build` first |
 
 Every exported component has a story next to it (`*.stories.tsx`), with the a11y
 addon on. A story whose id ends in `--open` opens its sheet, modal or menu in a

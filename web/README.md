@@ -35,7 +35,7 @@
 
 Related docs: [AGENTS.md](./AGENTS.md) · design system in [docs/DESIGN-SYSTEM.md](./docs/DESIGN-SYSTEM.md)
 
-The visual source of truth is the design system library `@lumina-w/okroot-ui`
+The visual source of truth is the design system library `@okroot/ui`
 (`ui/`): its tokens, brand files and the variable WOFF2 builds of Bricolage
 Grotesque (display) and Plus Jakarta Sans (body), with metric-adjusted fallbacks.
 `globals.css` imports its theme and fonts; the build preloads the hashed font files.
@@ -225,7 +225,7 @@ and the VPS runbook live in [`deploy/DEPLOYMENT.md`](/deploy/DEPLOYMENT.md).
 
 - `Dockerfile` - reproducible pnpm build and Nginx runtime image, built from the repository root (`docker build --file web/Dockerfile .`).
 - `nginx.conf` - root-level SPA fallback, legacy `/root/*` redirects, and cache rules for immutable assets, `index.html`, and the service worker.
-- `public/images/logo.png`, `logo-192.png`, `logo-512.png`, `logo-maskable-512.png` and the favicons: copies of the library's brand files (`ui/src/assets/brands/okroot/`), kept in sync by `pnpm --filter @lumina-w/okroot-ui run brand:sync`.
+- `public/images/logo.png`, `logo-192.png`, `logo-512.png`, `logo-maskable-512.png` and the favicons: copies of the library's brand files (`ui/src/assets/brands/okroot/`), kept in sync by `pnpm --filter @okroot/ui run brand:sync`.
 - The root `.github/workflows/ci.yml` (`web / verify`, `web / production image`) gates pull requests that touch `web/`.
 - The root `.github/workflows/cd.yml` (`web-verify`, `web-publish`) verifies, scans and publishes `ghcr.io/lumina-w/okroot-web`, then deploys it with the api.
 

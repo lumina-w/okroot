@@ -1,7 +1,7 @@
-// The design system lives in the @lumina-w/okroot-ui workspace package. This barrel
+// The design system lives in the @okroot/ui workspace package. This barrel
 // re-exports it next to the components that depend on app state, routing or
 // domain types, so screens keep importing from "@/shared/ui".
-export * from "@lumina-w/okroot-ui";
+export * from "@okroot/ui";
 
 export { BackButton } from "./atoms/BackButton";
 export { BottomNav } from "./organisms/BottomNav";
