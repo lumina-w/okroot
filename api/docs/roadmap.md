@@ -14,6 +14,14 @@ Pending work on this repository. Each item says what is missing and who it depen
   - [Waiting on the owner](#waiting-on-the-owner)
   - [Inventory (2026-12-11)](#inventory-2026-12-11)
   - [Retirement](#retirement)
+- [Design system library (ui)](#design-system-library-ui)
+  - [Phase 2: foundations and dark mode (sections 4 and 6)](#phase-2-foundations-and-dark-mode-sections-4-and-6)
+  - [Phase 3: test infrastructure (section 8)](#phase-3-test-infrastructure-section-8)
+  - [Phase 4: atoms to `beta`, then `stable` (sections 5 to 7)](#phase-4-atoms-to-beta-then-stable-sections-5-to-7)
+  - [Phase 5: molecules to `beta`, then `stable`](#phase-5-molecules-to-beta-then-stable)
+  - [Phase 6: organisms to `beta`, then `stable`](#phase-6-organisms-to-beta-then-stable)
+  - [Phase 7: consumers](#phase-7-consumers)
+  - [Phase 8: design and code parity (section 10)](#phase-8-design-and-code-parity-section-10)
 - [Engineering standards adoption (audit 2026-12-07)](#engineering-standards-adoption-audit-2026-12-07)
   - [Repo settings and metadata](#repo-settings-and-metadata)
   - [1. Agent and git flow text](#1-agent-and-git-flow-text)
@@ -116,6 +124,61 @@ Read from the workflows on `dev`; secret values, variables and branch protection
 ### Retirement
 
 - [ ] After the cutover: imported repositories read-only for two weeks, encrypted bundle to R2, then deleted by the owner (Phase 8 of the plan).
+
+## Design system library (ui)
+
+`ui/` (`@okroot/ui`) has components, tokens, fonts and brand files, but it does not meet the [React Design System Standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/react-design-system-standard.md) as amended on 2026-12-13 (engineering-standards #151, v3.1.3): tokens, component API, documentation, component status, tests, deprecation and Figma parity. Its implementation is pending, one phase per pull request into `dev`, in this order. Phase 1 is done: the package is `@okroot/ui`, as the Monorepo Standard names it (#235).
+
+### Phase 2: foundations and dark mode (sections 4 and 6)
+
+- [ ] **Tokens in DTCG 2025.10**: `src/tokens/tokens.json` becomes `src/tokens/okroot.tokens.json` (`$value`, `$type`, `$description`, `{palette.violet.500}` aliases); `scripts/generate-tokens.mjs` reads it.
+- [ ] **One name per token**: the semantic tier takes the names the Tailwind classes use (`color.fg`, `color.canvas`, `color.action`), so token, custom property (`--okroot-color-fg`) and class (`text-fg`) match; migration table in `ui/docs/tokens.md`.
+- [ ] **Missing categories**: spacing (4px base and a named scale), z-index layers, breakpoints, and semantic elevation per mode (the shadows hard-code violet today).
+- [ ] **Dark mode**: a dark primitive palette and semantic tier, `data-theme="light|dark|system"` (light by default, so no product changes until it opts in) and `color-scheme`.
+- [ ] **Forced colors**: `forced-colors: active` rules so focus, controls and states that rely on a shadow or background keep a border or outline in system colours.
+- [ ] **Token tests**: contrast of every semantic pair in light and dark (WCAG 2.2 AA), no primitive or hard-coded colour in `atoms`, `molecules` or `organisms` (one story and one component break it today), generated files equal to the source (`tokens:check`).
+- [ ] **Storybook themes**: `@storybook/addon-themes` with a light and dark switch; `test:a11y` audits every story in both themes.
+- [ ] **Foundations as written MDX pages**: Colors, Typography, Spacing, Shape, Elevation, Motion, Iconography (lucide sizes and accessible names) and Brand, swatches rendered from the token source; the Foundations stories and their generated Docs pages go.
+- [ ] **Docs**: `ui/docs/tokens.md`, `ui/README.md` and the token section of `web/docs/DESIGN-SYSTEM.md`.
+
+### Phase 3: test infrastructure (section 8)
+
+- [ ] **Interaction tests**: `@storybook/addon-vitest` with a `test:stories` script; behaviour asserted in `play` functions.
+- [ ] **Visual regression**: a `test:visual` script with Playwright `toHaveScreenshot` over every story in light and dark, baselines committed and generated only in the `dev` image.
+- [ ] **ui in Docker**: a `dev` stage for `ui/` so Storybook runs in Compose at `ui.okroot.localhost:6016` and `ui / verify` runs in the image instead of installing on the runner (sections 8 and 12, Container Dependencies Standard).
+- [ ] **CI**: `test:stories` and `test:visual` in `ui / verify`.
+
+### Phase 4: atoms to `beta`, then `stable` (sections 5 to 7)
+
+Each atom gets its status tag, a Docs page from `templates/react-design-system/docs/component-docs.mdx`, a story per variant, size and state, unit, SSR and interaction tests, and the API of section 5; `stable` adds visual baselines, a recorded keyboard and screen reader review and the `forced-colors` and reduced-motion checks.
+
+- [ ] BrandMark
+- [ ] Button
+- [ ] Checkbox
+- [ ] Input
+- [ ] Pill
+- [ ] Progress
+- [ ] Select
+- [ ] Skeleton
+- [ ] Spinner
+
+### Phase 5: molecules to `beta`, then `stable`
+
+- [ ] Alert, BrandLoader, Card, PasswordInput, Segmented, SelectableCard, Stepper, Toast.
+
+### Phase 6: organisms to `beta`, then `stable`
+
+- [ ] BarChart, ConfirmSheet, DatePickerModal, Header, Sheet, StickyBar.
+
+### Phase 7: consumers
+
+- [ ] **web dark mode**: web opts in to `data-theme` (system preference and a user setting) once its screens are checked in dark.
+- [ ] **page adopts the library**: see `page/docs/roadmap.md` ("Adopt `@okroot/ui`").
+- [ ] **docs**: its pages follow the library's themes.
+
+### Phase 8: design and code parity (section 10)
+
+- [ ] **Figma**: once the owner confirms the OKroot Figma library, align its variables and component names with the tokens and components, and link every `stable` component with Code Connect (`*.figma.tsx`).
 
 ## Engineering standards adoption (audit 2026-12-07)
 
