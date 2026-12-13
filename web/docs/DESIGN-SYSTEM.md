@@ -44,7 +44,7 @@
 
 ## 3. Color
 
-Los tokens viven en la librería `@lumina-w/okroot-ui` (`ui/src/tokens/tokens.json`, guía en
+Los tokens viven en la librería `@okroot/ui` (`ui/src/tokens/tokens.json`, guía en
 `ui/docs/tokens.md`). Los componentes solo usan los roles de esta tabla: la paleta por defecto
 de Tailwind está desactivada, así que un color fuera de los tokens no compila a nada.
 
@@ -101,7 +101,7 @@ de Tailwind está desactivada, así que un color fuera de los tokens no compila 
 
 - **Display:** Bricolage Grotesque. Títulos, números de macros, marca y veredicto.
 - **Texto/UI:** Plus Jakarta Sans. Cuerpo, botones, labels y formularios.
-- Las fuentes vienen de la librería (`@lumina-w/okroot-ui/fonts.css`, archivos en `ui/src/assets/fonts/`); web las precarga desde el build.
+- Las fuentes vienen de la librería (`@okroot/ui/fonts.css`, archivos en `ui/src/assets/fonts/`); web las precarga desde el build.
 - Familias: `font-display` y `font-body`. Cada estilo tiene la clase Tailwind `text-<estilo>` (tamaño, interlineado y tracking) y la clase completa `.okroot-text--<estilo>` (además familia, peso y mayúsculas).
 
 | Rol | Estilo | Tamaño / tracking / lh |
@@ -174,7 +174,7 @@ Iconos por superficie: Escáner `ScanLine` · Diario `BookOpen` · Recetas `Chef
 
 ## 8. Componentes
 
-Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@lumina-w/okroot-ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
+Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@okroot/ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
 
 ### Button (`shared/ui/Button.tsx`)
 - **Tamaños:** `md` = alto 52 (acciones en línea), `lg` = alto 56 (CTA de pantalla).

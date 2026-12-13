@@ -1,6 +1,6 @@
 import type { User } from "@/shared/types";
 
-export { cn } from "@lumina-w/okroot-ui";
+export { cn } from "@okroot/ui";
 
 export function getConditionsFromUser(user: User | null | undefined): string[] {
   if (!user) return [];

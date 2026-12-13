@@ -1,6 +1,6 @@
 # okroot-ui tokens
 
-Source of truth: `ui/src/tokens/tokens.json`. `pnpm --filter @lumina-w/okroot-ui run tokens:build`
+Source of truth: `ui/src/tokens/tokens.json`. `pnpm --filter @okroot/ui run tokens:build`
 regenerates `src/styles/tokens.css` and `src/styles/typography.css`; never edit the generated
 files (`ui / verify` fails with `tokens:check` when they drift). What each role is for lives in
 `src/tokens/usage.ts`, which Storybook prints under **Foundations**, and a test fails when a
@@ -105,10 +105,10 @@ and a full class for plain HTML (`.okroot-text--<style>`: family, weight, transf
 
 ## Fonts and brand files
 
-- `@lumina-w/okroot-ui/fonts.css` declares both variable fonts (`src/assets/fonts/`) with
+- `@okroot/ui/fonts.css` declares both variable fonts (`src/assets/fonts/`) with
   metric-matched Arial fallbacks. Import it after `theme.css`.
 - `src/assets/brands/okroot/` holds the logo, favicons, Apple touch icon and PWA icons
-  (`brandFiles` in `src/brands.ts`), exported as `@lumina-w/okroot-ui/brands/okroot/<file>`.
+  (`brandFiles` in `src/brands.ts`), exported as `@okroot/ui/brands/okroot/<file>`.
 - Apps that need those files at fixed public URLs keep copies: `brand:sync` refreshes them
   from the library and `brand:check` (also a Vitest test) fails when one drifted.
 

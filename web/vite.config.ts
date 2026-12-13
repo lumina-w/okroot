@@ -4,7 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import path from "node:path";
 import type { Plugin } from "vite";
 
-// The fonts come from @lumina-w/okroot-ui and get hashed names at build time, so the
+// The fonts come from @okroot/ui and get hashed names at build time, so the
 // preload links are injected from the bundle instead of written in index.html.
 function preloadFonts(): Plugin {
   return {
