@@ -46,7 +46,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const drifted = driftedCopies();
     if (drifted.length > 0) {
       console.error(`Brand copies differ from ui/src/assets/brands/okroot: ${drifted.join(", ")}`);
-      console.error("Run: pnpm --filter @lumina-w/okroot-ui run brand:sync");
+      console.error("Run: pnpm --filter @okroot/ui run brand:sync");
       process.exit(1);
     }
   } else {

@@ -24,7 +24,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 
 ## Product work
 
-- [ ] **Adopt `@lumina-w/okroot-ui`**: `src/index.css` still declares its own `@theme` (`--color-primary`, `--color-ink`, `--root-*` aliases) and component styles read `var(--color-*)` directly. Import the library's `tokens.css`, `theme.css` and `fonts.css`, move every color, font and radius to the `--okroot-*` roles and the semantic Tailwind names (`ui/docs/tokens.md`), and drop the local theme. Its favicons and logo are already synced copies of the library's brand files.
+- [ ] **Adopt `@okroot/ui`**: `src/index.css` still declares its own `@theme` (`--color-primary`, `--color-ink`, `--root-*` aliases) and component styles read `var(--color-*)` directly. Import the library's `tokens.css`, `theme.css` and `fonts.css`, move every color, font and radius to the `--okroot-*` roles and the semantic Tailwind names (`ui/docs/tokens.md`), and drop the local theme. Its favicons and logo are already synced copies of the library's brand files.
 - [ ] **Single source for recipes**: replace the local `src/content/recetas/*.md` files by consuming, at build time (`astro build`, `src/content.config.ts`), the public read-only endpoint of okroot-back, `GET /api/recipes/public/`. Depends on: that endpoint, which does not exist yet (also in okroot-back). Source: status #20.
   - Every recipe stays free of gluten, lactose and added sugar.
   - The landing groups recipes by type only (`Desayuno`, `Almuerzo`, `Cena`, `Snack`, `Postre`, `Bebida`), without filtering by condition; the app filters by the user's condition.
@@ -114,4 +114,4 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### Design system
 
-- [ ] **UI from the product library**: 20 local `.astro` components in `src/components/` and its own CSS in `src/index.css`; no `@lumina-w/*-ui`. Blocked on `@lumina-w/okroot-ui`.
+- [ ] **UI from the product library**: 20 local `.astro` components in `src/components/` and its own CSS in `src/index.css`; no `@lumina-w/*-ui`. Blocked on `@okroot/ui`.

@@ -36,7 +36,7 @@ jobs:
       web: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
       ui: ${{ steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
       page: ${{ steps.filter.outputs.page == 'true' || steps.filter.outputs.root == 'true' }}
-      # docs renders @lumina-w/okroot-ui components, so a ui change re-verifies docs too.
+      # docs renders @okroot/ui components, so a ui change re-verifies docs too.
       docs: ${{ steps.filter.outputs.docs == 'true' || steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -50,7 +50,7 @@ jobs:
               - 'deploy/**'
             web:
               - 'web/**'
-            # web builds @lumina-w/okroot-ui from source, so a ui change re-verifies web too
+            # web builds @okroot/ui from source, so a ui change re-verifies web too
             # (see the web output above).
             ui:
               - 'ui/**'
@@ -251,15 +251,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --filter @lumina-w/okroot-ui
-      - run: pnpm --filter @lumina-w/okroot-ui run tokens:check
-      - run: pnpm --filter @lumina-w/okroot-ui run brand:check
-      - run: pnpm --filter @lumina-w/okroot-ui run lint
-      - run: pnpm --filter @lumina-w/okroot-ui run typecheck
-      - run: pnpm --filter @lumina-w/okroot-ui run test
-      - run: pnpm --filter @lumina-w/okroot-ui run storybook:build
-      - run: pnpm --filter @lumina-w/okroot-ui exec playwright install --with-deps chromium
-      - run: pnpm --filter @lumina-w/okroot-ui run test:a11y
+      - run: pnpm install --frozen-lockfile --filter @okroot/ui
+      - run: pnpm --filter @okroot/ui run tokens:check
+      - run: pnpm --filter @okroot/ui run brand:check
+      - run: pnpm --filter @okroot/ui run lint
+      - run: pnpm --filter @okroot/ui run typecheck
+      - run: pnpm --filter @okroot/ui run test
+      - run: pnpm --filter @okroot/ui run storybook:build
+      - run: pnpm --filter @okroot/ui exec playwright install --with-deps chromium
+      - run: pnpm --filter @okroot/ui run test:a11y
 
   page-verify:
     name: page / verify

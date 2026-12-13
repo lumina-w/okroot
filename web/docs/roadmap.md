@@ -119,4 +119,4 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### Design system
 
-- [ ] **UI from the product library**: no `@lumina-w/*-ui` dependency; local components under `src/shared/ui/` and a local `root-design` skill with its own CSS (`.claude/skills/root-design/colors_and_type.css`, `docs/design-system/theme.css`). Blocked on `@lumina-w/okroot-ui`, which does not exist.
+- [ ] **UI from the product library**: no `@lumina-w/*-ui` dependency; local components under `src/shared/ui/` and a local `root-design` skill with its own CSS (`.claude/skills/root-design/colors_and_type.css`, `docs/design-system/theme.css`). Blocked on `@okroot/ui`, which does not exist.
