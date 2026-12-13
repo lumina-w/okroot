@@ -10,7 +10,7 @@ operations). That lives in the Lúmina OS backend, `lumina-w/luminaw-os-back`,
 under `docs/products/okroot/`.
 
 The site is a static Astro project and the `docs` workspace package. It builds
-its pages from `@lumina-w/okroot-ui` components rendered to HTML, with no JavaScript
+its pages from `@okroot/ui` components rendered to HTML, with no JavaScript
 shipped to the reader. It has no guide yet, only the home page, and is not
 published: `docs.okroot.co` and its Vercel project are pending, see
 [roadmap.md](roadmap.md).

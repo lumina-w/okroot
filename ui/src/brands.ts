@@ -1,6 +1,6 @@
 /**
  * OKroot brand files. They are served as package subpaths, not bundled into JavaScript:
- * `@lumina-w/okroot-ui/brands/okroot/<file>`. Apps that need fixed public URLs keep synced
+ * `@okroot/ui/brands/okroot/<file>`. Apps that need fixed public URLs keep synced
  * copies (`scripts/sync-brand-assets.mjs`).
  */
 export const brands = ["okroot"] as const;

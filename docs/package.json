@@ -3,7 +3,7 @@
   "version": "1.0.0-rc.0",
   "private": true,
   "type": "module",
-  "description": "OKroot public customer docs (docs.okroot.co), built with Astro from @lumina-w/okroot-ui",
+  "description": "OKroot public customer docs (docs.okroot.co), built with Astro from @okroot/ui",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
@@ -37,7 +37,7 @@
   "dependencies": {
     "@astrojs/react": "7.1.10",
     "@astrojs/sitemap": "3.7.7",
-    "@lumina-w/okroot-ui": "workspace:^",
+    "@okroot/ui": "workspace:^",
     "@tailwindcss/vite": "4.3.5",
     "astro": "7.1.6",
     "react": "18.3.1",
