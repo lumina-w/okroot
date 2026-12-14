@@ -44,6 +44,12 @@ urlpatterns = [
     path("api/market/", include("apps.market.urls")),
     path("api/payments/", include("apps.payments.urls")),
     path("api/sync/", include("apps.sync.urls")),
+    # Product catalog, public read for the landing, the guide and the app.
+    path("api/v1/public/", include("apps.catalog.public_urls")),
+    # Lúmina OS only: off unless enabled, and nginx keeps /internal/ off the
+    # public server (docs/API.md, "Internal API for Lúmina OS").
+    path("internal/catalog/v1/", include("apps.catalog.internal_urls")),
+    path("internal/commercial/v1/", include("apps.commercial.urls")),
 ]
 
 if settings.DEBUG:

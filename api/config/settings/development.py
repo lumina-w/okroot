@@ -37,7 +37,8 @@ AXES_ENABLED = False
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_THROTTLE_CLASSES": [],
-    "DEFAULT_THROTTLE_RATES": {},
+    # Views that name their own throttle scope still need a rate.
+    "DEFAULT_THROTTLE_RATES": {"internal": "10000/min", "public_catalog": "10000/min"},
 }
 
 try:
