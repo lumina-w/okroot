@@ -101,7 +101,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
-    "@lumina-w/dev-standards": "github:lumina-w/engineering-standards#v3.1.0",
+    "@lumina-w/dev-standards": "github:lumina-w/engineering-standards#v3.1.4",
     "lefthook": "2.3.2",
     "turbo": "2.11.14"
   }
