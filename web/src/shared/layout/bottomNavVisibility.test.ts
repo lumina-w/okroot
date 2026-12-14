@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldShowBottomNav } from "./bottomNavVisibility";
+import { shouldShowBottomNav } from "@/shared/layout/bottomNavVisibility";
 
 describe("shouldShowBottomNav", () => {
   it.each([

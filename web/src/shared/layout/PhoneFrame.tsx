@@ -1,9 +1,9 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { BottomNav } from "@/shared/ui";
 import { useAuthStore } from "@/features/auth/stores/auth";
-import { NavigationProgress } from "./NavigationProgress";
-import { RouteTransition } from "./RouteTransition";
-import { shouldShowBottomNav } from "./bottomNavVisibility";
+import { NavigationProgress } from "@/shared/layout/NavigationProgress";
+import { RouteTransition } from "@/shared/layout/RouteTransition";
+import { shouldShowBottomNav } from "@/shared/layout/bottomNavVisibility";
 
 /**
  * The 448px "device frame" that every PWA screen lives inside.

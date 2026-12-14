@@ -5,7 +5,7 @@ import {
   isTokenExpired,
   tokenExpiresAtMs,
   tokenUserId,
-} from "./jwtDecoder";
+} from "@/shared/lib/jwtDecoder";
 
 function makeToken(payload: Record<string, unknown>): string {
   const header = Buffer.from('{"alg":"HS256","typ":"JWT"}').toString(

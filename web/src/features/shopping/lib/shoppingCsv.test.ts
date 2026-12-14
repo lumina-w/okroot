@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { parseShoppingCsv } from "./shoppingCsv";
+import { parseShoppingCsv } from "@/features/shopping/lib/shoppingCsv";
 
 const HEADER = "name, quantity, unit, category";
 

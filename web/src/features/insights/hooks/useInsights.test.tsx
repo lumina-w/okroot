@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import type { PropsWithChildren } from "react";
 
-import { useInsights } from "./useInsights";
+import { useInsights } from "@/features/insights/hooks/useInsights";
 import { initAuthBridge } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";

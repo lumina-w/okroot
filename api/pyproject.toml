@@ -65,6 +65,7 @@ select = [
     "B",   # flake8-bugbear
     "C4",  # flake8-comprehensions
     "UP",  # pyupgrade
+    "TID", # flake8-tidy-imports: no relative imports (path standard)
 ]
 ignore = [
     "E501",  # line too long — manejado por formatter
@@ -78,6 +79,9 @@ ignore = [
 # symbols (F405), and `development.py` deliberately reads `.env` before
 # importing base so env vars are available when base.py runs (E402).
 "config/settings/*.py" = ["F403", "F405", "E402"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
 
 [tool.ruff.lint.isort]
 known-first-party = ["apps", "config"]

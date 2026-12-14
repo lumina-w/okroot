@@ -5,9 +5,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.diary.models import MealEntry
+from apps.market.models import BaseFood, MarketItem, WeeklyMarket
 from apps.recipes.models import RecipeFavorite
-
-from .models import BaseFood, MarketItem, WeeklyMarket
 
 logger = logging.getLogger(__name__)
 

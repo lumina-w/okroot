@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from apps.scanner import views
 
 urlpatterns = [
     path("analyze/", views.ScanAnalyzeView.as_view(), name="scanner-analyze"),

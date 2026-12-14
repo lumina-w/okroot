@@ -10,4 +10,4 @@ class PaymentsConfig(AppConfig):
         # Connect the post_save signal that gives every new user a free
         # subscription. Imported here so the receiver registers once the app
         # registry is populated.
-        from . import signals  # noqa: F401
+        from apps.payments import signals  # noqa: F401

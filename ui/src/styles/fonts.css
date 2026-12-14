@@ -3,7 +3,7 @@
 /* allow-parent-path: CSS url() resolves relative to this file in every consumer bundler */
 @font-face {
   font-family: "Bricolage Grotesque";
-  src: url("../assets/fonts/bricolage-grotesque-latin-variable.woff2") format("woff2");
+  src: url("../assets/fonts/bricolage-grotesque-latin-variable.woff2") format("woff2"); /* allow-parent-path: url() resolves from this file in every consumer bundler */
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
@@ -27,7 +27,7 @@
 
 @font-face {
   font-family: "Plus Jakarta Sans";
-  src: url("../assets/fonts/plus-jakarta-sans-latin-variable.woff2") format("woff2");
+  src: url("../assets/fonts/plus-jakarta-sans-latin-variable.woff2") format("woff2"); /* allow-parent-path: url() resolves from this file in every consumer bundler */
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;

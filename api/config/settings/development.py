@@ -5,7 +5,7 @@ import environ
 # Load .env before importing base so env vars are available when base runs
 environ.Env.read_env(Path(__file__).resolve().parent.parent.parent / ".env")
 
-from .base import *  # noqa: F401, F403
+from config.settings.base import *  # noqa: F401, F403
 
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "*"]

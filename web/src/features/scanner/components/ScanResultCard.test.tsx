@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-import { ScanResultCard } from "./ScanResultCard";
+import { ScanResultCard } from "@/features/scanner/components/ScanResultCard";
 import type { ScanResultDomain } from "@/features/scanner/types/scanner";
 
 function makeResult(overrides: Partial<ScanResultDomain> = {}): ScanResultDomain {

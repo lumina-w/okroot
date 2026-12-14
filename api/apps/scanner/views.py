@@ -7,14 +7,13 @@ from rest_framework.views import APIView
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.services import ScanQuotaExceeded, check_scan_quota
-
-from .models import ScanEntry
-from .serializers import (
+from apps.scanner.models import ScanEntry
+from apps.scanner.serializers import (
     ScanEntryCreateSerializer,
     ScanEntryResponseSerializer,
     ScanEntrySerializer,
 )
-from .services import analyze_scan_image
+from apps.scanner.services import analyze_scan_image
 
 
 class ScanHistoryPagination(PageNumberPagination):

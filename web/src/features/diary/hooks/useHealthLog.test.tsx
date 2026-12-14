@@ -3,7 +3,7 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
 
-import { useHealthLog } from "./useHealthLog";
+import { useHealthLog } from "@/features/diary/hooks/useHealthLog";
 import { initAuthBridge } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";

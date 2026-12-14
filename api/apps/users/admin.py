@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import SocialAccount, User, UserTrigger
+from apps.users.models import SocialAccount, User, UserTrigger
 
 
 @admin.register(User)

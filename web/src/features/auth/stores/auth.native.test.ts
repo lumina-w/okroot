@@ -43,13 +43,13 @@ describe("useAuthStore in the native app", () => {
     vi.resetModules();
     vault.clear();
     localStorage.clear();
-    const { useAuthStore } = await import("./auth");
+    const { useAuthStore } = await import("@/features/auth/stores/auth");
     useAuthStore.getState().clearAuth();
     await flush();
   });
 
   it("persists the session to secure storage, never to localStorage", async () => {
-    const { useAuthStore } = await import("./auth");
+    const { useAuthStore } = await import("@/features/auth/stores/auth");
     useAuthStore.getState().setSession(session);
     await flush();
 
@@ -61,7 +61,7 @@ describe("useAuthStore in the native app", () => {
   });
 
   it("clears secure storage on sign out, after pending writes", async () => {
-    const { useAuthStore } = await import("./auth");
+    const { useAuthStore } = await import("@/features/auth/stores/auth");
     useAuthStore.getState().setSession(session);
     useAuthStore.getState().signOut();
     await flush();
@@ -78,7 +78,7 @@ describe("useAuthStore in the native app", () => {
         user: session.user,
       }),
     );
-    const { useAuthStore, hydrateAuth } = await import("./auth");
+    const { useAuthStore, hydrateAuth } = await import("@/features/auth/stores/auth");
 
     await hydrateAuth();
 
@@ -90,7 +90,7 @@ describe("useAuthStore in the native app", () => {
 
   it("hydrateAuth ignores a corrupt stored session", async () => {
     vault.set(STORAGE_KEY, "{not json");
-    const { useAuthStore, hydrateAuth } = await import("./auth");
+    const { useAuthStore, hydrateAuth } = await import("@/features/auth/stores/auth");
 
     await hydrateAuth();
 

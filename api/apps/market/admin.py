@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import BaseFood, MarketItem, WeeklyMarket
+from apps.market.models import BaseFood, MarketItem, WeeklyMarket
 
 
 @admin.register(BaseFood)

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Recipe, RecipeFavorite, ShoppingListItem
+from apps.recipes.models import Recipe, RecipeFavorite, ShoppingListItem
 
 
 @admin.register(Recipe)

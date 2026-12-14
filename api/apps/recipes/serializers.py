@@ -3,8 +3,8 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Recipe, RecipeFavorite, ShoppingListItem
-from .services import MACRO_FILTERS, RESTRICTION_FILTERS
+from apps.recipes.models import Recipe, RecipeFavorite, ShoppingListItem
+from apps.recipes.services import MACRO_FILTERS, RESTRICTION_FILTERS
 
 
 class RecipeFavoriteSerializer(serializers.ModelSerializer):

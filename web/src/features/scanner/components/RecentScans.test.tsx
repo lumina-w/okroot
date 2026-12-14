@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { RecentScans } from "./RecentScans";
+import { RecentScans } from "@/features/scanner/components/RecentScans";
 import { formatRecentDate } from "@/features/scanner/lib/formatRecentDate";
 import type { ScanResultDomain } from "@/features/scanner/types/scanner";
 

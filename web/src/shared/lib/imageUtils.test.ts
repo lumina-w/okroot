@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fileToBase64, getMediaType, validateImageFile } from "./imageUtils";
+import { fileToBase64, getMediaType, validateImageFile } from "@/shared/lib/imageUtils";
 
 function makeFile(bytes: number, type: string, name = "x"): File {
   const arr = new Uint8Array(bytes);

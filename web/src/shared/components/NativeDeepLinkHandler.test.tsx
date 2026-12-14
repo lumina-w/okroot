@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { NativeDeepLinkHandler } from "./NativeDeepLinkHandler";
+import { NativeDeepLinkHandler } from "@/shared/components/NativeDeepLinkHandler";
 
 const navigate = vi.fn();
 let urlOpenHandler: ((event: { url: string }) => void) | null = null;

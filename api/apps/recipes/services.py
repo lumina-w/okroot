@@ -6,7 +6,7 @@ from django.db.models import TextField
 from django.db.models.functions import Cast
 from django.utils import timezone
 
-from .models import Recipe, RecipeFavorite, ShoppingListItem
+from apps.recipes.models import Recipe, RecipeFavorite, ShoppingListItem
 
 # Maps a dietary-restriction token (accent-insensitive) to the boolean Recipe
 # field that must be True for the recipe to be safe. Used by /recommend/.

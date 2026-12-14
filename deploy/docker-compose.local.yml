@@ -54,7 +54,7 @@ services:
     container_name: okroot-web-local
     restart: unless-stopped
     env_file:
-      - ../.env
+      - ../.env  # allow-parent-path: compose resolves env_file from this file
     environment:
       # Overrides that make config.settings.production usable behind
       # nginx.local.conf's plain-HTTP proxy (see the file header).

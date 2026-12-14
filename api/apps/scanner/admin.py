@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import ScanEntry
+from apps.scanner.models import ScanEntry
 
 
 @admin.register(ScanEntry)

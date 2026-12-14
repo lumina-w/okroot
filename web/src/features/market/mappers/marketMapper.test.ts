@@ -5,7 +5,7 @@ import {
   mapBaseFood,
   addMarketItemToBackend,
   updateMarketItemToBackend,
-} from "./marketMapper";
+} from "@/features/market/mappers/marketMapper";
 import type {
   MarketItemBackend,
   MarketBackend,

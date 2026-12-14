@@ -4,7 +4,7 @@ import {
   conditionLabels,
   conditionsFromUser,
   mapUserProfileToUser,
-} from "./userMapper";
+} from "@/features/auth/mappers/userMapper";
 import type { UserProfile } from "@/features/auth/types/auth";
 
 const sample: UserProfile = {

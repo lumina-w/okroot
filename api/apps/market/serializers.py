@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import BaseFood, MarketItem, WeeklyMarket
+from apps.market.models import BaseFood, MarketItem, WeeklyMarket
 
 
 class BaseFoodSerializer(serializers.ModelSerializer):

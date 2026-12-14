@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
-import ScanDetailPage from "./ScanDetailPage";
+import ScanDetailPage from "@/features/scanner/pages/ScanDetailPage";
 import { initAuthBridge, API_BASE_URL } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";

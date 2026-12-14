@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import { configureApiAuth, API_BASE_URL } from "@/shared/api";
-import { shoppingApi } from "./shoppingApi";
+import { shoppingApi } from "@/features/shopping/api/shoppingApi";
 import { server } from "@/test/mocks/server";
 
 describe("shoppingApi.listItems", () => {

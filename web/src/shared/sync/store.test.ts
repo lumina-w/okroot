@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { useSyncStatusStore, syncStatusActions } from "./store";
+import { useSyncStatusStore, syncStatusActions } from "@/shared/sync/store";
 
 beforeEach(() => {
   useSyncStatusStore.getState().reset();

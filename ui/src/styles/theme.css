@@ -4,8 +4,8 @@
  * (the custom properties) and ./typography.css (the .okroot-text--* classes). Fonts are a
  * separate import: ./fonts.css.
  */
-@import "./tokens.css";
-@import "./typography.css";
+@import "./tokens.css"; /* allow-parent-path: consumers resolve @import from this file */
+@import "./typography.css"; /* allow-parent-path: consumers resolve @import from this file */
 
 @theme inline {
   /* Only the token colors exist: no Tailwind default palette, no hard-coded hues. */

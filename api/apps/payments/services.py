@@ -21,12 +21,12 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from .constants import (
+from apps.payments.constants import (
     FREE_MONTHLY_SCAN_LIMIT,
     PRO_PERIOD_DAYS,
     STRIPE_CURRENCY,
 )
-from .models import Subscription
+from apps.payments.models import Subscription
 
 logger = logging.getLogger("apps.payments.services")
 

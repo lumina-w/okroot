@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
-import { useMarket } from "./useMarket";
+import { useMarket } from "@/features/market/hooks/useMarket";
 import { server } from "@/test/mocks/server";
 import { http, HttpResponse } from "msw";
 import { API_BASE_URL, configureApiAuth } from "@/shared/api";

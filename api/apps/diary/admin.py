@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import DailyHealthLog, DayLog, MealEntry
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 
 
 class MealEntryInline(admin.TabularInline):

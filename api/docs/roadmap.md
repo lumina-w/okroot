@@ -41,6 +41,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
 - [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2).
+- [ ] **Shared product catalog**: integrate OKroot with the shared product catalog once its service and ownership are defined. Keep Pro pricing, Stripe checkout, scan quotas and feature availability consistent with the published values and backend enforcement. Isolate environments, validate price and terms server-side at checkout, and define secure publication, audit, rollback and outage behavior. Depends on: the catalog service (#219 adds its first part). Source: the stale PR #80.
 - [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
 
 ## Product work
@@ -205,8 +206,8 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### 3. Path standard
 
-- [ ] **`shared-no-parent-paths.yml` on every PR**: no `paths.yml` caller on `dev`; it is only on open PR #192 `refactor/adopt-path-standard`. Merge #192.
-- [ ] **Ruff bans relative imports (`TID252`)**: `pyproject.toml` `[tool.ruff.lint] select` has no `TID`; 65 relative imports at the audit (`from .models import ...`, `apps/users/serializers.py` line 13).
+- [x] **`shared-no-parent-paths.yml` on every PR**: `.github/workflows/paths.yml` calls it; it skips vendored agent skills, the Capacitor-generated `web/android` and `web/ios` projects and the obsolete `web/.claude/skills/`. Replaces the stale PR #192.
+- [x] **Ruff bans relative imports (`TID252`)**: `api/pyproject.toml` selects `TID` with `ban-relative-imports = "all"`; every relative import is now absolute from the package root.
 
 ### 4. Pull request flow into `dev`
 

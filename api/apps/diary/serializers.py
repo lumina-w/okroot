@@ -4,9 +4,8 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.recipes.models import Recipe
-
-from .models import DailyHealthLog, DayLog, MealEntry
 
 
 class MealEntrySerializer(serializers.ModelSerializer):

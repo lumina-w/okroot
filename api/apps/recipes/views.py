@@ -5,8 +5,8 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import RecipeFavorite, ShoppingListItem
-from .serializers import (
+from apps.recipes.models import RecipeFavorite, ShoppingListItem
+from apps.recipes.serializers import (
     RecipeFavoriteCreateSerializer,
     RecipeFavoriteResponseSerializer,
     RecipeFavoriteSerializer,
@@ -23,7 +23,7 @@ from .serializers import (
     ShoppingListItemsResponseSerializer,
     ShoppingListItemUpdateSerializer,
 )
-from .services import (
+from apps.recipes.services import (
     RECOMMEND_LIMIT,
     create_shopping_item_for_user,
     favorite_recipe_for_user,

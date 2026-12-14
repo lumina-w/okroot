@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { VerdictBadge } from "./VerdictBadge";
+import { VerdictBadge } from "@/features/scanner/components/VerdictBadge";
 
 describe("VerdictBadge", () => {
   it("renders the ok pill", () => {

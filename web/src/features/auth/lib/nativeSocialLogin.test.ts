@@ -31,7 +31,7 @@ describe("nativeSocialLogin", () => {
         profile: { givenName: "Ana", familyName: "Ruiz" },
       },
     });
-    const { nativeAppleCredential } = await import("./nativeSocialLogin");
+    const { nativeAppleCredential } = await import("@/features/auth/lib/nativeSocialLogin");
 
     const credential = await nativeAppleCredential();
 
@@ -48,15 +48,15 @@ describe("nativeSocialLogin", () => {
       provider: "google",
       result: { idToken: "google.id.token" },
     });
-    const { nativeGoogleIdToken } = await import("./nativeSocialLogin");
+    const { nativeGoogleIdToken } = await import("@/features/auth/lib/nativeSocialLogin");
 
     await expect(nativeGoogleIdToken()).resolves.toBe("google.id.token");
   });
 
   it("maps a user cancellation to NativeLoginCancelled", async () => {
     login.mockRejectedValue({ code: "USER_CANCELLED", message: "cancelled" });
-    const { nativeGoogleIdToken } = await import("./nativeSocialLogin");
-    const { isNativeLoginCancelled } = await import("./nativeSocialConfig");
+    const { nativeGoogleIdToken } = await import("@/features/auth/lib/nativeSocialLogin");
+    const { isNativeLoginCancelled } = await import("@/features/auth/lib/nativeSocialConfig");
 
     const err = await nativeGoogleIdToken().catch((e: unknown) => e);
     expect(isNativeLoginCancelled(err)).toBe(true);

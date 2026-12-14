@@ -23,10 +23,9 @@ from rest_framework_simplejwt.token_blacklist.models import (
 )
 
 from apps.payments.services import cancel_stripe_renewal
-
-from . import crypto
-from .models import SocialAccount, User
-from .tokens import email_confirmation_token_generator
+from apps.users import crypto
+from apps.users.models import SocialAccount, User
+from apps.users.tokens import email_confirmation_token_generator
 
 logger = logging.getLogger(__name__)
 

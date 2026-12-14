@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { AddMarketItemForm } from "./AddMarketItemForm";
+import { AddMarketItemForm } from "@/features/market/components/AddMarketItemForm";
 
 describe("AddMarketItemForm", () => {
   it("renders input and button", () => {

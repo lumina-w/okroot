@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import type { PropsWithChildren } from "react";
 
-import { useSubscription } from "./useSubscription";
+import { useSubscription } from "@/features/payments/hooks/useSubscription";
 import { initAuthBridge } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { useSubscriptionStore } from "@/features/payments/stores/subscription";

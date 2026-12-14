@@ -18,7 +18,7 @@ services:
     image: ghcr.io/lumina-w/okroot-api@${API_IMAGE_DIGEST:?API_IMAGE_DIGEST is required}
     init: true
     # Relative paths resolve from deploy/; the env file sits at the checkout root.
-    env_file: ${OKROOT_ENV_FILE:-../.env}
+    env_file: ${OKROOT_ENV_FILE:-../.env}  # allow-parent-path: compose resolves env_file from this file
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.production
     depends_on:

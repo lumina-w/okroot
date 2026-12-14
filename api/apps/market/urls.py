@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import MarketItemViewSet, MarketViewSet
+from apps.market.views import MarketItemViewSet, MarketViewSet
 
 market_list = MarketViewSet.as_view({"get": "list"})
 market_regenerate = MarketViewSet.as_view({"post": "regenerate"})

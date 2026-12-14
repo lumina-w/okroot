@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
-import { UpgradePrompt } from "./UpgradePrompt";
+import { UpgradePrompt } from "@/shared/components/UpgradePrompt";
 
 vi.mock("@/shared/lib/platform", () => ({
   isNativeApp: () => true,

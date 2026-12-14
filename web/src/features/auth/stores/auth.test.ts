@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { useAuthStore } from "./auth";
+import { useAuthStore } from "@/features/auth/stores/auth";
 import type { AuthResponse } from "@/features/auth/types/auth";
 
 const STORAGE_KEY = "root.auth";

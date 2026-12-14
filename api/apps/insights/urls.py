@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import (
+from apps.insights.views import (
     GlycemicView,
     ShoppingListView,
     StreakView,

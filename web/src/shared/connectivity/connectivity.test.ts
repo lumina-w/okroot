@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach } from "vitest";
 
-import { connectivityManager } from "./connectivity";
+import { connectivityManager } from "@/shared/connectivity/connectivity";
 
 afterEach(() => {
   // Restore to online so tests don't leak offline state into each other.

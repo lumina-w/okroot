@@ -3,7 +3,7 @@ import { render as rtlRender, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactElement } from "react";
 
-import { FavoritesShoppingListWidget } from "./FavoritesShoppingListWidget";
+import { FavoritesShoppingListWidget } from "@/features/insights/components/FavoritesShoppingListWidget";
 
 const render = (ui: ReactElement) =>
   rtlRender(<MemoryRouter>{ui}</MemoryRouter>);

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import WaterLog
+from apps.insights.models import WaterLog
 
 
 @admin.register(WaterLog)
