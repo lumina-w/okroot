@@ -102,30 +102,30 @@ make superuser
 make up
 ```
 
-This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://localhost:8002/api/**
+This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://api.okroot.localhost:8002/api/**
 
-Interactive Swagger UI (staff only, log in at `/admin/` first): **http://localhost:8002/api/docs/**
+Interactive Swagger UI (staff only, log in at `/admin/` first): **http://api.okroot.localhost:8002/api/docs/**
 
-To try the production image behind Nginx instead, use `deploy/docker-compose.local.yml` (see its header).
+Django admin: **http://api.okroot.localhost:8002/admin/**
 
-Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
+To try the production image behind Nginx instead, use `deploy/docker-compose.local.yml` (see its header). It serves the same address, so stop `make up` first.
 
 ### Try it with curl
 
 ```bash
 # Register
-curl -X POST http://okroot-back-api-docs.localhost:8008/api/auth/register/ \
+curl -X POST http://api.okroot.localhost:8002/api/auth/register/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!","name":"You"}'
 
 # Login (save the access token from the response)
-ACCESS=$(curl -s -X POST http://okroot-back-api-docs.localhost:8008/api/auth/login/ \
+ACCESS=$(curl -s -X POST http://api.okroot.localhost:8002/api/auth/login/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!"}' \
   | python -c "import sys,json; print(json.load(sys.stdin)['data']['access'])")
 
 # Read your profile
-curl http://okroot-back-api-docs.localhost:8008/api/auth/me/ -H "Authorization: Bearer $ACCESS"
+curl http://api.okroot.localhost:8002/api/auth/me/ -H "Authorization: Bearer $ACCESS"
 ```
 
 ## Environment variables
