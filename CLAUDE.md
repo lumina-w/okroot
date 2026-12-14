@@ -32,7 +32,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 ## Stack
 
 - Python 3.12
-- Django 5.1 + Django REST Framework 3.15
+- Django 5.2 + Django REST Framework 3.18
 - PostgreSQL (SQLite fallback in dev)
 - SimpleJWT for authentication
 - Anthropic API for AI-powered label scanning

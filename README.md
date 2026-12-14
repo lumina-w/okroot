@@ -30,7 +30,7 @@
 | Layer | Technology |
 |---|---|
 | **Language** | Python 3.12 |
-| **Framework** | Django 5.1 + Django REST Framework 3.15 |
+| **Framework** | Django 5.2 + Django REST Framework 3.18 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
 | **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
 | **AI** | Claude (`claude-sonnet-5-5`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
