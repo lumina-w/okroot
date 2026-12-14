@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -29,6 +30,8 @@ INSTALLED_APPS = [
     "apps.market",
     "apps.sync",
     "apps.payments",
+    "apps.catalog",
+    "apps.commercial",
     "axes",
 ]
 
@@ -107,6 +110,10 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "anon": "20/hour",
         "user": "200/hour",
+        # Per Lúmina OS signing key on /internal/ (apps.commercial.views.InternalThrottle).
+        "internal": "120/min",
+        # Per client IP on the public catalog read at /api/v1/public/.
+        "public_catalog": "300/min",
     },
 }
 
@@ -286,3 +293,45 @@ API_DOCS_CONTENT_SECURITY_POLICY = (
 # body). Django's 2.5 MB default would reject them before the view can answer with
 # its own size error; DRF 3.16+ no longer swallows RequestDataTooBig.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024
+
+# Internal commercial API for Lúmina OS (`/internal/commercial/v1/`, LW-STD-IPI).
+# Off unless enabled. Callers sign a short JWT with a key listed in
+# INTERNAL_COMMERCIAL_PUBLIC_KEYS (JSON object: key id -> PEM public key).
+COMMERCIAL_REPORTING_TIMEZONE = "America/Bogota"
+INTERNAL_COMMERCIAL_API_ENABLED = env.bool(
+    "INTERNAL_COMMERCIAL_API_ENABLED", default=False
+)
+INTERNAL_COMMERCIAL_PUBLIC_KEYS = json.loads(
+    env("INTERNAL_COMMERCIAL_PUBLIC_KEYS", default="{}") or "{}"
+)
+INTERNAL_COMMERCIAL_AUDIENCE = env("INTERNAL_COMMERCIAL_AUDIENCE", default="okroot:dev")
+INTERNAL_COMMERCIAL_ISSUER = env("INTERNAL_COMMERCIAL_ISSUER", default="lumina-os:dev")
+# `private-network`: only the proxy's private server sets X-OKroot-Internal-Hop
+# (LW-STD-IPI ADR-013). `cloudflare-access`: verified against CF_ACCESS_AUD,
+# skipped when it is empty (local only).
+INTERNAL_COMMERCIAL_EDGE = env("INTERNAL_COMMERCIAL_EDGE", default="private-network")
+CF_ACCESS_TEAM_DOMAIN = env("CF_ACCESS_TEAM_DOMAIN", default="")
+CF_ACCESS_AUD = env("CF_ACCESS_AUD", default="")
+# Keys the jti hash of the access log and the replay cache.
+INTERNAL_COMMERCIAL_HASH_KEY = (
+    env("INTERNAL_COMMERCIAL_HASH_KEY", default="") or SECRET_KEY
+)
+
+# Product catalog (`apps.catalog`): public read at /api/v1/public/ for the
+# landing, the guide and the app, and /internal/catalog/v1/ for Lúmina OS to
+# edit it, with the same service JWT and network check as the commercial API.
+# The values below only fill the product record when it is first created.
+APP_NAME = env("APP_NAME", default="OKroot")
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", default="contact@luminaw.co")
+CATALOG_PRODUCT_SLUG = env(
+    "CATALOG_PRODUCT_SLUG", default=INTERNAL_COMMERCIAL_AUDIENCE.split(":", 1)[0]
+)
+CATALOG_DOCS_URL = env("CATALOG_DOCS_URL", default="https://docs.okroot.co")
+APP_URL = env("APP_URL", default="https://app.okroot.co")
+INTERNAL_CATALOG_API_ENABLED = env.bool("INTERNAL_CATALOG_API_ENABLED", default=False)
+# HTTPS deploy hooks of the static consumers (landing, guide), called once per
+# burst of catalog writes so they rebuild with the new copy.
+CATALOG_REBUILD_WEBHOOK_URLS = [
+    u for u in env.list("CATALOG_REBUILD_WEBHOOK_URLS", default=[]) if u
+]
+CATALOG_REBUILD_DEBOUNCE_SECONDS = 15

@@ -61,7 +61,7 @@
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers. Staff accounts only (JWT or Django admin session); assets are self-hosted via `drf-spectacular-sidecar`.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **583 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **629 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency, product catalog, internal API for Lúmina OS). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -298,7 +298,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 make test
 ```
 
-The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **583 tests passing**.
+The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **629 tests passing**.
 
 ### Run one app or layer
 
@@ -319,6 +319,8 @@ make test APPS=apps.payments.tests.test_services
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
+| `commercial` | 31 | Internal API for Lúmina OS: service assertions (kid, aud, iss, jti replay), access log, accounts, outbox events, purge tombstones, activity, contract checksum |
+| `catalog` | 15 | Catalog seed (no prices), public reads with ETag, internal editing and scopes, contract checksum and parameters |
 
 ### Lint & format
 
@@ -345,7 +347,10 @@ okroot/
 │   │   ├── insights/     # Weekly summary, streak, glycemic, water
 │   │   ├── market/       # Weekly market from a base-food catalog
 │   │   ├── payments/     # Subscriptions, Stripe, webhooks, quota
-│   │   └── sync/         # Offline-first batch sync + idempotency audit log
+│   │   ├── sync/         # Offline-first batch sync + idempotency audit log
+│   │   ├── catalog/      # Product catalog: public read + Lúmina OS editing
+│   │   └── commercial/   # Internal API for Lúmina OS: accounts, events, activity
+│   ├── contract/         # Shared Lúmina W contracts, vendored with checksums
 │   ├── config/
 │   │   ├── settings/     # base.py, development.py, production.py
 │   │   ├── middleware.py # ContentSecurityPolicyMiddleware

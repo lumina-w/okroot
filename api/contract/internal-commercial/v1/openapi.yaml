@@ -1,0 +1,1027 @@
+openapi: 3.1.0
+info:
+  title: Lumina W Internal Commercial API
+  version: 1.1.0
+  summary: Read-only machine-to-machine contract between Lumina W products and Lumina OS.
+  description: |
+    Contract v1 of the Lumina W Internal Product Integration Standard (LW-STD-IPI 1.3.0,
+    `docs/internal-product-integration/standard.md` in lumina-w/dev-standards).
+
+    Every product (TerraCore, OKRoot, Mikairo, and future ones) serves this contract under
+    `/internal/commercial/v1`. Lumina OS is the only consumer. The namespace is NOT private by
+    itself: it must be protected by edge authentication, an nginx restriction and the
+    `serviceAssertion` scheme below (standard section 5).
+
+    Conventions:
+    - Timestamps are RFC 3339 in UTC.
+    - Money is an integer in minor units (`amount_minor`) plus an ISO 4217 `currency`.
+      COP is treated with 2 minor units, matching how TerraCore stores `amount_in_cents`.
+    - Identifiers are opaque strings. Consumers must not parse them.
+    - Unknown fields must never be returned. New optional fields may be added in MINOR versions;
+      consumers must ignore fields they do not know.
+    - Errors use RFC 9457 problem details.
+  contact:
+    name: Lumina W engineering
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: https://{product_host}/internal/commercial/v1
+    description: Per-product internal namespace. Host and environment come from Lumina OS configuration.
+    variables:
+      product_host:
+        default: product.example.invalid
+        description: Product API hostname (never hard-code real hosts in the shared contract).
+security:
+  - serviceAssertion: []
+tags:
+  - name: meta
+  - name: accounts
+  - name: billing
+  - name: events
+  - name: activity
+  - name: profile
+x-standard: LW-STD-IPI
+x-standard-version: 1.3.0
+
+paths:
+  /meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      summary: Contract version, product identity and capabilities.
+      x-required-scope: commercial.meta:read
+      x-requirement: mandatory
+      responses:
+        '200':
+          description: Product metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /health:
+    get:
+      tags: [meta]
+      operationId: getHealth
+      summary: Liveness of the internal API and its outbox.
+      x-required-scope: commercial.meta:read
+      x-requirement: mandatory
+      responses:
+        '200':
+          description: Healthy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '503': { $ref: '#/components/responses/Problem' }
+
+  /profile:
+    get:
+      tags: [profile]
+      operationId: getProfile
+      summary: Commercial and product profile of the product in the answering environment.
+      description: |
+        Added in contract 1.1.0. Optional resource (capability `profile`). Every value comes from the
+        producer's deployment configuration (environment variables), never from customer data, and the
+        resource never carries personal data or secrets. A value the producer has not configured is
+        `null` (scalars) or an empty array (lists), never an invented default.
+      x-required-scope: commercial.meta:read
+      x-requirement: mandatory-if-capability
+      x-capability: profile
+      responses:
+        '200':
+          description: The product profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductProfile'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CapabilityNotSupported' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: List customer accounts, ordered by (updated_at, id) ascending.
+      x-required-scope: commercial.accounts:read
+      x-requirement: mandatory
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AccountStatus'
+        - name: include_deleted
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: A page of accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /accounts/{account_id}:
+    get:
+      tags: [accounts]
+      operationId: getAccount
+      summary: Get one account. Erased accounts return a tombstone.
+      x-required-scope: commercial.accounts:read
+      x-requirement: mandatory
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /plans:
+    get:
+      tags: [billing]
+      operationId: listPlans
+      summary: Plan catalogue, including inactive plans still referenced by subscriptions.
+      x-required-scope: commercial.subscriptions:read
+      x-requirement: mandatory-if-capability
+      x-capability: plans
+      responses:
+        '200':
+          description: All plans (small set, not paginated).
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Plan'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CapabilityNotSupported' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /subscriptions:
+    get:
+      tags: [billing]
+      operationId: listSubscriptions
+      summary: List subscriptions, ordered by (updated_at, id) ascending.
+      x-required-scope: commercial.subscriptions:read
+      x-requirement: mandatory-if-capability
+      x-capability: subscriptions
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/SubscriptionStatus'
+        - name: account_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CapabilityNotSupported' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /payments:
+    get:
+      tags: [billing]
+      operationId: listPayments
+      summary: List payment attempts, ordered by (updated_at, id) ascending.
+      x-required-scope: commercial.payments:read
+      x-requirement: mandatory-if-capability
+      x-capability: payments
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/PaymentStatus'
+        - name: account_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of payments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/CapabilityNotSupported' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: Pull the commercial event outbox after a cursor, ordered by sequence ascending.
+      description: |
+        The cursor is opaque but backed by a monotonically increasing sequence that is gap-free in
+        commit order (standard IPI-DATA-04a): no event with a lower sequence can appear after a
+        page that moved past it. Omitting `after`
+        starts at the oldest retained event. If `after` points before the retention window the
+        producer answers 410 with code `cursor_expired` and the consumer must run a full
+        reconciliation.
+      x-required-scope: commercial.events:read
+      x-requirement: mandatory
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: types
+          in: query
+          required: false
+          description: Comma-separated event types to include.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A batch of events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410': { $ref: '#/components/responses/Gone' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /activity/daily:
+    get:
+      tags: [activity]
+      operationId: listDailyActivity
+      summary: Daily activity aggregates computed by the product. No per-user data.
+      x-required-scope: commercial.activity:read
+      x-requirement: mandatory
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Inclusive. Range must not exceed 92 days.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: One row per day in range.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ActivityDaily'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    serviceAssertion:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Short-lived JWT signed by Lumina OS (EdDSA or ES256), sent as `Authorization: Bearer <jwt>`.
+        Header: `kid`. Claims: `iss` = `lumina-os:<env>`, `aud` = `<product>:<env>`,
+        `scope` (space separated), `iat`, `exp` (at most 60 s after iat), `jti` (single use).
+        User tokens and sessions are rejected on this namespace.
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 100
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    UpdatedSince:
+      name: updated_since
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+    AccountId:
+      name: account_id
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    Problem:
+      description: Error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadRequest:
+      description: Invalid parameters (`invalid_parameter`, `invalid_cursor`, `range_too_large`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid assertion (`unauthenticated`, `token_expired`, `invalid_audience`, `unknown_key`, `replayed_token`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Valid assertion without the required scope (`insufficient_scope`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource not found (`not_found`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    MethodNotAllowed:
+      description: Any method other than `GET` and `HEAD` (`method_not_allowed`). Includes `Allow`.
+      headers:
+        Allow:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CapabilityNotSupported:
+      description: The product does not implement this optional resource (`capability_not_supported`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Gone:
+      description: Cursor older than the retention window (`cursor_expired`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Rate limited (`rate_limited`). Includes `Retry-After`.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          enum:
+            - unauthenticated
+            - token_expired
+            - invalid_audience
+            - unknown_key
+            - replayed_token
+            - insufficient_scope
+            - invalid_parameter
+            - invalid_cursor
+            - range_too_large
+            - not_found
+            - method_not_allowed
+            - capability_not_supported
+            - cursor_expired
+            - rate_limited
+            - unavailable
+            - internal_error
+        request_id:
+          type: string
+
+    Meta:
+      type: object
+      additionalProperties: false
+      required: [product, environment, contract_version, standard_version, capabilities, server_time]
+      properties:
+        product:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,31}$'
+          examples: [terracore, okroot, mikairo]
+        environment:
+          type: string
+          enum: [dev, stg, prod]
+        contract_version:
+          type: string
+          examples: [1.0.0]
+        standard_version:
+          type: string
+        capabilities:
+          type: array
+          items:
+            type: string
+            enum: [accounts, events, activity, plans, subscriptions, payments, contacts, organizations, profile]
+        reporting_timezone:
+          type: string
+          description: IANA timezone used to cut daily activity aggregates.
+          examples: [America/Bogota]
+        event_retention_days:
+          type: integer
+          minimum: 90
+        server_time:
+          type: string
+          format: date-time
+
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, checked_at]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        latest_event_sequence:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+
+    ProductProfile:
+      type: object
+      additionalProperties: false
+      required: [product, display_name, summary, value_proposition, commercial_status, in_production, environments, clients, links, generated_at]
+      properties:
+        product:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{1,31}$'
+          description: Same value as `Meta.product`.
+        display_name:
+          type: [string, 'null']
+          maxLength: 120
+        summary:
+          type: [string, 'null']
+          maxLength: 1000
+          description: What the product is and who it is for.
+        value_proposition:
+          type: [string, 'null']
+          maxLength: 2000
+          description: Commercial value proposition.
+        commercial_status:
+          oneOf:
+            - $ref: '#/components/schemas/CommercialStatus'
+            - type: 'null'
+        in_production:
+          type: [boolean, 'null']
+          description: Whether the product is live in production for customers.
+        launched_on:
+          type: [string, 'null']
+          format: date
+        environments:
+          type: array
+          maxItems: 4
+          description: Public entry points per environment, at most one entry per `name`.
+          items:
+            $ref: '#/components/schemas/ProfileEnvironment'
+        clients:
+          type: array
+          maxItems: 100
+          description: Reference clients the product may cite commercially (organizations, never individual users).
+          items:
+            $ref: '#/components/schemas/ProfileClient'
+        links:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProfileLink'
+        generated_at:
+          type: string
+          format: date-time
+
+    CommercialStatus:
+      type: string
+      enum: [internal, beta, presale, live, paused, discontinued]
+
+    ProfileEnvironment:
+      type: object
+      additionalProperties: false
+      required: [name, app_url, docs_url, api_url]
+      properties:
+        name:
+          type: string
+          enum: [prod, stg, dev, local]
+        app_url:
+          type: [string, 'null']
+          format: uri
+        docs_url:
+          type: [string, 'null']
+          format: uri
+        api_url:
+          type: [string, 'null']
+          format: uri
+
+    ProfileClient:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 160
+        url:
+          type: [string, 'null']
+          format: uri
+        segment:
+          type: [string, 'null']
+          maxLength: 80
+
+    ProfileLink:
+      type: object
+      additionalProperties: false
+      required: [kind, label, url]
+      properties:
+        kind:
+          type: string
+          enum: [repository, documentation, design, dashboard, monitoring, status, support, legal, marketing, other]
+        label:
+          type: string
+          maxLength: 120
+        url:
+          type: string
+          format: uri
+
+    PageInfo:
+      type: object
+      additionalProperties: false
+      required: [has_more]
+      properties:
+        next_cursor:
+          type: [string, 'null']
+        has_more:
+          type: boolean
+
+    AccountStatus:
+      type: string
+      enum: [active, suspended, deleted]
+
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, account_type, status, created_at, updated_at, members_count, current_subscription_status]
+      properties:
+        id:
+          type: string
+        account_type:
+          type: string
+          enum: [organization, individual]
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        deleted_at:
+          type: [string, 'null']
+          format: date-time
+        erased:
+          type: boolean
+          default: false
+          description: True for tombstones. All optional descriptive fields are null when erased.
+        country:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}$'
+        members_count:
+          type: integer
+          minimum: 0
+        current_plan_code:
+          type: [string, 'null']
+        current_subscription_status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        acquisition:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Acquisition'
+        contact:
+          description: Only for organization accounts and only with scope commercial.contacts:read.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BillingContact'
+        display_name:
+          type: [string, 'null']
+          description: Organization name only, with scope commercial.contacts:read. Always null for individual accounts.
+
+    Acquisition:
+      type: object
+      additionalProperties: false
+      properties:
+        source:
+          type: [string, 'null']
+        medium:
+          type: [string, 'null']
+        campaign:
+          type: [string, 'null']
+        captured_at:
+          type: [string, 'null']
+          format: date-time
+
+    BillingContact:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+          format: email
+
+    AccountPage:
+      type: object
+      additionalProperties: false
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount_minor, currency]
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+
+    BillingInterval:
+      type: string
+      enum: [day, month, year]
+
+    Plan:
+      type: object
+      additionalProperties: false
+      required: [code, name, is_paid, active, prices]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        is_paid:
+          type: boolean
+        active:
+          type: boolean
+        billing_interval:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BillingInterval'
+        interval_count:
+          type: [integer, 'null']
+          minimum: 1
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Money'
+        custom_pricing:
+          type: boolean
+          default: false
+          description: True when the price is negotiated per customer (for example an enterprise plan).
+
+    SubscriptionStatus:
+      type: string
+      enum: [trialing, active, past_due, canceled, expired, free]
+
+    BillingSource:
+      type: string
+      enum: [provider, license, manual, none]
+
+    Subscription:
+      type: object
+      additionalProperties: false
+      required: [id, account_id, plan_code, status, billing_source, cancel_at_period_end, updated_at]
+      properties:
+        id:
+          type: string
+        account_id:
+          type: string
+        plan_code:
+          type: string
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        billing_source:
+          $ref: '#/components/schemas/BillingSource'
+        cancel_at_period_end:
+          type: boolean
+        trial_start:
+          type: [string, 'null']
+          format: date-time
+        trial_end:
+          type: [string, 'null']
+          format: date-time
+        current_period_start:
+          type: [string, 'null']
+          format: date-time
+        current_period_end:
+          type: [string, 'null']
+          format: date-time
+        started_at:
+          type: [string, 'null']
+          format: date-time
+        canceled_at:
+          type: [string, 'null']
+          format: date-time
+        ended_at:
+          type: [string, 'null']
+          format: date-time
+        price:
+          description: Recurring price actually charged for this subscription, if any.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Money'
+        billing_interval:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/BillingInterval'
+        interval_count:
+          type: [integer, 'null']
+          minimum: 1
+        updated_at:
+          type: string
+          format: date-time
+
+    SubscriptionPage:
+      type: object
+      additionalProperties: false
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscription'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+
+    PaymentStatus:
+      type: string
+      enum: [pending, succeeded, failed, refunded, partially_refunded, canceled]
+
+    Payment:
+      type: object
+      additionalProperties: false
+      required: [id, account_id, status, amount_minor, currency, provider, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        account_id:
+          type: string
+          description: Pseudonymous account id. Kept even if the account was erased.
+        subscription_id:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        amount_minor:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+        refunded_amount_minor:
+          type: integer
+          minimum: 0
+          default: 0
+        provider:
+          type: string
+          enum: [wompi, stripe, manual, other]
+        paid_at:
+          type: [string, 'null']
+          format: date-time
+        period_start:
+          type: [string, 'null']
+          format: date-time
+        period_end:
+          type: [string, 'null']
+          format: date-time
+        failure_code:
+          description: Normalized reason, never the raw provider message.
+          oneOf:
+            - type: 'null'
+            - type: string
+              enum: [card_declined, insufficient_funds, expired_card, processing_error, authentication_required, other]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PaymentPage:
+      type: object
+      additionalProperties: false
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+
+    EventType:
+      type: string
+      enum:
+        - account.created
+        - account.updated
+        - account.deleted
+        - account.erased
+        - subscription.created
+        - subscription.trial_started
+        - subscription.trial_ended
+        - subscription.activated
+        - subscription.plan_changed
+        - subscription.past_due
+        - subscription.cancellation_scheduled
+        - subscription.canceled
+        - subscription.expired
+        - subscription.reactivated
+        - payment.succeeded
+        - payment.failed
+        - payment.refunded
+
+    Event:
+      type: object
+      additionalProperties: false
+      required: [event_id, sequence, type, occurred_at, account_id, data]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        sequence:
+          type: string
+          description: Decimal string of a monotonically increasing integer (avoids JSON number precision loss).
+        type:
+          $ref: '#/components/schemas/EventType'
+        occurred_at:
+          type: string
+          format: date-time
+        account_id:
+          type: string
+        subject_id:
+          type: [string, 'null']
+          description: Subscription or payment id when the event is about one.
+        data:
+          type: object
+          description: |
+            Snapshot of the subject after the change, using the Account, Subscription or Payment
+            schema, plus `previous` with the changed fields' prior values for *_changed and
+            status transitions. For account.erased, data is empty.
+
+    EventPage:
+      type: object
+      additionalProperties: false
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        page:
+          $ref: '#/components/schemas/PageInfo'
+
+    FeatureUsage:
+      type: object
+      additionalProperties: false
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: Product-defined, documented feature key (for example `finance`, `scanner`, `habits`).
+        active_accounts_30d:
+          type: integer
+          minimum: 0
+        events_1d:
+          type: integer
+          minimum: 0
+
+    ActivityDaily:
+      type: object
+      additionalProperties: false
+      required: [date, registered_users, active_users_1d, active_users_7d, active_users_30d, new_users]
+      properties:
+        date:
+          type: string
+          format: date
+        registered_users:
+          type: integer
+          minimum: 0
+        new_users:
+          type: integer
+          minimum: 0
+        active_users_1d:
+          type: integer
+          minimum: 0
+        active_users_7d:
+          type: integer
+          minimum: 0
+        active_users_30d:
+          type: integer
+          minimum: 0
+        active_accounts_30d:
+          type: [integer, 'null']
+          minimum: 0
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeatureUsage'
