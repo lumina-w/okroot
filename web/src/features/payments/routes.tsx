@@ -4,9 +4,9 @@ import { Navigate, type RouteObject } from "react-router-dom";
 import { ProtectedRoute } from "@/shared/components/ProtectedRoute";
 import { purchasesEnabled } from "@/shared/lib/platform";
 
-const Upgrade = lazy(() => import("./pages/Upgrade"));
-const PaymentSuccess = lazy(() => import("./pages/PaymentSuccess"));
-const PaymentError = lazy(() => import("./pages/PaymentError"));
+const Upgrade = lazy(() => import("@/features/payments/pages/Upgrade"));
+const PaymentSuccess = lazy(() => import("@/features/payments/pages/PaymentSuccess"));
+const PaymentError = lazy(() => import("@/features/payments/pages/PaymentError"));
 
 const webPaymentsRoutes: RouteObject[] = [
   {

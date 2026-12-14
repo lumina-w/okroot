@@ -5,8 +5,8 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import DailyHealthLog, DayLog, MealEntry
-from .serializers import (
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
+from apps.diary.serializers import (
     DailyHealthLogResponseSerializer,
     DailyHealthLogSerializer,
     DailyHealthLogWeekResponseSerializer,
@@ -20,10 +20,7 @@ from .serializers import (
     WeekSummarySerializer,
     get_requested_date,
 )
-from .services import (
-    create_meal_entry_for_user,
-    get_week_summary_for_user,
-)
+from apps.diary.services import create_meal_entry_for_user, get_week_summary_for_user
 
 
 class DiaryAPIView(APIView):

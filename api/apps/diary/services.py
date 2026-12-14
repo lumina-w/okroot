@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from .models import DayLog, MealEntry
+from apps.diary.models import DayLog, MealEntry
 
 ZERO_DECIMAL = Decimal("0.0")
 

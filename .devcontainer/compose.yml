@@ -3,5 +3,5 @@
 name: okroot-api
 
 include:
-  - path: ../compose.yml
+  - path: ../compose.yml  # allow-parent-path: compose resolves include paths from this file
     env_file: .env

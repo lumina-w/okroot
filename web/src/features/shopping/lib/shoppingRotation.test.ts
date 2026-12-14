@@ -5,7 +5,7 @@ import {
   currentWeekNumber,
   rotationPick,
   visibleItems,
-} from "./shoppingRotation";
+} from "@/features/shopping/lib/shoppingRotation";
 import type { ShoppingItem } from "@/features/shopping/types/shopping";
 
 function item(overrides: Partial<ShoppingItem> & { id: number }): ShoppingItem {

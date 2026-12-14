@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { configureApiAuth, isApiError, API_BASE_URL } from "@/shared/api";
-import { marketApi } from "./marketApi";
+import { marketApi } from "@/features/market/api/marketApi";
 import { server } from "@/test/mocks/server";
 import { http, HttpResponse } from "msw";
 

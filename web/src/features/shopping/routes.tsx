@@ -3,9 +3,9 @@ import type { RouteObject } from "react-router-dom";
 
 import { ProtectedRoute } from "@/shared/components/ProtectedRoute";
 
-const ShoppingListPage = lazy(() => import("./pages/ShoppingListPage"));
-const ShoppingList = lazy(() => import("./pages/ShoppingList"));
-const ShoppingListUpload = lazy(() => import("./pages/ShoppingListUpload"));
+const ShoppingListPage = lazy(() => import("@/features/shopping/pages/ShoppingListPage"));
+const ShoppingList = lazy(() => import("@/features/shopping/pages/ShoppingList"));
+const ShoppingListUpload = lazy(() => import("@/features/shopping/pages/ShoppingListUpload"));
 
 export const shoppingRoutes: RouteObject[] = [
   {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-import { BottomNav } from "./BottomNav";
+import { BottomNav } from "@/shared/ui/organisms/BottomNav";
 import { useAuthStore } from "@/features/auth/stores/auth";
 
 vi.mock("@/shared/lib/platform", () => ({

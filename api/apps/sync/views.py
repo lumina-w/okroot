@@ -3,8 +3,11 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import BatchSyncRequestSerializer, BatchSyncResponseSerializer
-from .services import process_batch
+from apps.sync.serializers import (
+    BatchSyncRequestSerializer,
+    BatchSyncResponseSerializer,
+)
+from apps.sync.services import process_batch
 
 
 class BatchSyncView(APIView):

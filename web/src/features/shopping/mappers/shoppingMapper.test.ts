@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapShoppingItem, mapShoppingItems } from "./shoppingMapper";
+import { mapShoppingItem, mapShoppingItems } from "@/features/shopping/mappers/shoppingMapper";
 import type { ShoppingItemBackend } from "@/features/shopping/types/shopping";
 
 describe("mapShoppingItem", () => {

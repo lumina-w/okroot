@@ -8,8 +8,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.payments.services import refund_scan_quota, reserve_scan_quota
-
-from .models import ScanEntry
+from apps.scanner.models import ScanEntry
 
 logger = logging.getLogger(__name__)
 

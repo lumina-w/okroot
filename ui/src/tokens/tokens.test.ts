@@ -6,7 +6,7 @@ import { cn } from "#ui/lib/cn";
 import tokens from "#ui/tokens/tokens.json";
 import { brandFileUsage, colorUsage, fontUsage } from "#ui/tokens/usage";
 
-const styles = resolve(__dirname, "../styles");
+const styles = resolve(process.cwd(), "src/styles");
 const theme = readFileSync(resolve(styles, "theme.css"), "utf8");
 const tokensCss = readFileSync(resolve(styles, "tokens.css"), "utf8");
 

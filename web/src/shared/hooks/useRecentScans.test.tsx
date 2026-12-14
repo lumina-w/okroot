@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { useRecentScans } from "./useRecentScans";
+import { useRecentScans } from "@/shared/hooks/useRecentScans";
 import { useScannerStore } from "@/features/scanner/stores/scanner";
 
 describe("useRecentScans", () => {

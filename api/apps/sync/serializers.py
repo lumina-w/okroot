@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import PendingOperation
+from apps.sync.models import PendingOperation
 
 _OPERATION_TYPES = [choice[0] for choice in PendingOperation.OP_CHOICES]
 

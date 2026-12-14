@@ -15,7 +15,7 @@ vi.mock("@/shared/db/db", () => ({
   savePendingOp: vi.fn(async () => 1),
 }));
 
-import { useShoppingItems } from "./useShoppingItems";
+import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
 import * as db from "@/shared/db/db";
 import { initAuthBridge, API_BASE_URL } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";

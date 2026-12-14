@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 
 import { API_BASE_URL, configureApiAuth } from "@/shared/api";
 import { server } from "@/test/mocks/server";
-import { shoppingListApi } from "./shoppingListApi";
+import { shoppingListApi } from "@/shared/api/shoppingListApi";
 
 describe("shoppingListApi", () => {
   beforeEach(() => {

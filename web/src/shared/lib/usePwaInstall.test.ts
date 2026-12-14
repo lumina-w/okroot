@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { usePwaInstall, type BeforeInstallPromptEvent } from "./usePwaInstall";
+import { usePwaInstall, type BeforeInstallPromptEvent } from "@/shared/lib/usePwaInstall";
 
 vi.mock("@/shared/lib/platform", () => ({
   isNativeApp: () => false,

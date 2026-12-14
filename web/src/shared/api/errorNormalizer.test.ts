@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeError } from "./errorNormalizer";
+import { normalizeError } from "@/shared/api/errorNormalizer";
 
 describe("normalizeError", () => {
   it("handles {error, detail} envelope from register/login", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapScanEntry, mapScanEntryToScanResult } from "./scannerMapper";
+import { mapScanEntry, mapScanEntryToScanResult } from "@/features/scanner/mappers/scannerMapper";
 import type { ScanEntry } from "@/features/scanner/types/scanner";
 
 function makeEntry(overrides: Partial<ScanEntry> = {}): ScanEntry {

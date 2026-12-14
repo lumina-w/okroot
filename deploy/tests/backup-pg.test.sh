@@ -2,7 +2,8 @@
 # Tests deploy/backup-pg.sh with stub docker and age binaries on PATH.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+here="$(cd "$(dirname "$0")" && pwd)"
+ROOT="${here%/deploy/tests}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 

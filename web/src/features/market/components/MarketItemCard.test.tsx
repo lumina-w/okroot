@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { MarketItemCard } from "./MarketItemCard";
+import { MarketItemCard } from "@/features/market/components/MarketItemCard";
 import type { MarketItem } from "@/features/market/types/market";
 
 const baseItem: MarketItem = {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { DeleteAccountSection } from "./DeleteAccountSection";
+import { DeleteAccountSection } from "@/features/auth/components/DeleteAccountSection";
 
 const mockDeleteAccount = vi.fn();
 const mockNavigate = vi.fn();

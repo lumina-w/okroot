@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from apps.diary import views
 
 urlpatterns = [
     path(

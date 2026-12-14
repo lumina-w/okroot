@@ -28,7 +28,7 @@ proprietary (see `LICENSE`) — not open source.
 
 ## Stack
 
-- Python 3.12, Django 5.1, Django REST Framework 3.15
+- Python 3.12, Django 5.2, Django REST Framework 3.18
 - PostgreSQL in prod; SQLite fallback in dev
 - SimpleJWT (60 min access / 7 day rotating refresh, blacklist-on-rotate)
 - google-auth for server-side Google ID-token verification

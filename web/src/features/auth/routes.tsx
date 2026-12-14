@@ -3,13 +3,13 @@ import type { RouteObject } from "react-router-dom";
 
 import { ProtectedRoute } from "@/shared/components/ProtectedRoute";
 
-const LoginPage = lazy(() => import("./pages/LoginPage"));
-const RegisterPage = lazy(() => import("./pages/RegisterPage"));
-const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
-const ConfirmEmailPage = lazy(() => import("./pages/ConfirmEmailPage"));
-const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
-const ProfilePage = lazy(() => import("./pages/ProfilePage"));
-const SetPasswordPage = lazy(() => import("./pages/SetPasswordPage"));
+const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage"));
+const ResetPasswordPage = lazy(() => import("@/features/auth/pages/ResetPasswordPage"));
+const ConfirmEmailPage = lazy(() => import("@/features/auth/pages/ConfirmEmailPage"));
+const OnboardingPage = lazy(() => import("@/features/auth/pages/OnboardingPage"));
+const ProfilePage = lazy(() => import("@/features/auth/pages/ProfilePage"));
+const SetPasswordPage = lazy(() => import("@/features/auth/pages/SetPasswordPage"));
 
 export const authRoutes: RouteObject[] = [
   // Public

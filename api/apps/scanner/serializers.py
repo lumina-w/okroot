@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import ScanEntry
+from apps.scanner.models import ScanEntry
 
 MEDIA_TYPE_CHOICES = [
     ("image/jpeg", "JPEG"),

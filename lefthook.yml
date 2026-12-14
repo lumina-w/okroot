@@ -7,7 +7,7 @@ pre-commit:
     - name: format api
       root: api/
       glob: '*.py'
-      run: bash ../scripts/api-container.sh --write -- ruff format --force-exclude {staged_files}
+      run: bash ../scripts/api-container.sh --write -- ruff format --force-exclude {staged_files}  # allow-parent-path: the job runs from api/, scripts/ is its sibling
       stage_fixed: true
 
 commit-msg:

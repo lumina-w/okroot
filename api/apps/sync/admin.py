@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import PendingOperation
+from apps.sync.models import PendingOperation
 
 
 @admin.register(PendingOperation)

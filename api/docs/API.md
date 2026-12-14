@@ -165,6 +165,67 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 ---
 
+## Product catalog: `/api/v1/public/`
+
+Public, no login, `Cache-Control` and `ETag` (answers `304` to
+`If-None-Match`). Contract: `contract/catalog/v1/openapi.yaml`, shared with
+Mikairo and TerraCore except `PublicParameters`. Bodies follow the contract,
+not this API's `{"data","message"}` envelope. `?lang=es|en` picks one locale.
+
+- `GET product`, `GET features`, `GET features/<code>`, `GET plans`,
+  `GET plans/<code>`, `GET faqs`, `GET faqs/<code>`, `GET parameters`
+
+`python manage.py seed_catalog` loads the landing's copy once (`--sync`
+rewrites it). It seeds no price: the landing (COP 59,900 a month, 449,000 a
+year) and the app (USD 4.99 a month through Stripe) disagree, and the price is
+the owner's decision (D10, LW-STD-IPI DR-14). Pro is seeded as a draft, so no
+public surface shows it until Lúmina OS adds the price and activates it.
+
+## Internal API for Lúmina OS: `/internal/`
+
+Two namespaces, each off unless its setting is on:
+
+- `/internal/commercial/v1/` (`INTERNAL_COMMERCIAL_API_ENABLED`), contract
+  `contract/internal-commercial/v1/openapi.yaml`: `meta`, `health`, `profile`,
+  `accounts`, `accounts/<id>`, `events`, `activity/daily`. `plans`,
+  `subscriptions` and `payments` answer `404 capability_not_supported`: OKroot
+  keeps no local payment records (Stripe holds them) and the price is pending
+  (roadmap 7.4, DR-14).
+- `/internal/catalog/v1/` (`INTERNAL_CATALOG_API_ENABLED`), contract
+  `contract/catalog/v1/openapi.yaml`: read and edit the catalog
+  (`catalog:read`, `catalog:write`), with idempotency keys and a change log.
+
+Authentication, both namespaces:
+
+1. Network: with `INTERNAL_COMMERCIAL_EDGE=private-network` only a request
+   carrying `X-OKroot-Internal-Hop: 1`, set by the private edge listener, gets
+   through; with `cloudflare-access` the Access JWT is checked against
+   `CF_ACCESS_AUD`. The public nginx answers 404 for `/internal/`. The private
+   listener is not deployed yet.
+2. Service assertion: `Authorization: Bearer <JWT>` signed with EdDSA or ES256
+   by a key in `INTERNAL_COMMERCIAL_PUBLIC_KEYS` (by `kid`), `aud` =
+   `INTERNAL_COMMERCIAL_AUDIENCE`, `iss` = `INTERNAL_COMMERCIAL_ISSUER`, at most
+   60 s of life, single-use `jti` (replays get 401), scopes in `scope`.
+
+Every request is logged in `InternalAccessLog` (key id, hashed `jti`, path,
+status, latency, request id; never the token). A refused key still logs the
+`kid` it presented, so a retired or leaked key shows up.
+`python manage.py internal_api_report --hours 24` summarizes the log.
+
+Accounts carry an opaque UUID (`commercial.AccountKey`), never `User.pk`,
+email, name or health data. Status: `deleted` once deletion is requested,
+`suspended` if inactive, else `active`. Plan: `pro` while a Pro subscription is
+in force, else `free`. Events (`account.created`, `account.updated`,
+`account.deleted`, `account.erased`) come from a transactional outbox; the
+purge leaves a tombstone. Activity counts label scans, diary meals, health logs
+and water logs per day (America/Bogota); `deploy/commercial-daily.sh` stores
+yesterday and prunes old rows every night (00:45 COT).
+
+**Consent gap:** OKroot records no consent for sharing account facts with
+Lúmina OS (no privacy policy version or analytics consent on `User`), so every
+account is served, pseudonymously. Mikairo filters by consent; OKroot cannot
+until the owner defines that consent.
+
 ## Schema
 
 OpenAPI schema available to staff accounts only (`is_staff`), with a JWT or a
@@ -174,7 +235,8 @@ Django admin session. Anonymous requests get 401 and non-staff users 403:
 - `GET /api/docs/`: Swagger UI
 - `GET /api/redoc/`: ReDoc
 
-Routes under `/internal/` are never included in the schema.
+Routes under `/internal/` and `/api/v1/public/` are never included in the
+schema: their contracts live in `contract/`.
 
 Swagger UI and ReDoc assets are served by the backend itself, so the API reference
 works under the production Content Security Policy without third-party CDN access.

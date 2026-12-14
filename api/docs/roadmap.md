@@ -40,7 +40,9 @@ Pending work on this repository. Each item says what is missing and who it depen
 
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
-- [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2).
+- [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2). Once decided, add the price to the catalog's `pro` plan (seeded as a draft, no price) and activate it from Lúmina OS (LW-STD-IPI DR-14).
+- [ ] **Shared product catalog**: integrate OKroot with the shared product catalog once its service and ownership are defined. Keep Pro pricing, Stripe checkout, scan quotas and feature availability consistent with the published values and backend enforcement. Isolate environments, validate price and terms server-side at checkout, and define secure publication, audit, rollback and outage behavior. Depends on: the catalog service (`apps/catalog` serves the OKroot side). Source: the stale PR #80.
+- [ ] **Consent for sharing account facts with Lúmina OS**: OKroot records none, so the internal commercial API serves every account pseudonymously (`docs/API.md`, "Consent gap"). Define the consent and filter `apps/commercial/selectors/api.py` by it, as Mikairo does. Depends on: the owner.
 - [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
 
 ## Product work
@@ -52,6 +54,8 @@ Product-wide items: owner decisions and business work that span the OKroot repos
   - The app filters recipes by the user's conditions (`is_celiaca`, `is_diabetica`, `is_lactosa`); the landing groups them by type only, without filtering by condition.
   - `RecipeAdmin` (`/admin/recipes/recipe/`): a line-by-line editor for `ingredients` and `steps` instead of raw JSON, and an importer from JSON/Markdown.
 - [ ] **Revalidate the scanner prompt** with `claude-sonnet-5-5` and switch it to the informal "tú" form. Source: the 2026-05-24 audit (`luminaw-os-back`, `docs/products/okroot/audit-2026-05-24.md`), status #10.
+- [ ] **Turn on the internal APIs for Lúmina OS**: deploy the private edge listener that sets `X-OKroot-Internal-Hop` (or Cloudflare Access), publish the Lúmina OS keys in `INTERNAL_COMMERCIAL_PUBLIC_KEYS`, set the `INTERNAL_*_ENABLED` flags, run `seed_catalog` and install the `commercial-daily` cron (`deploy/install-cron.sh`). Also in luminaw-os-back. Depends on: the owner.
+- [ ] **Billing capability of the internal API** (`plans`, `subscriptions`, `payments` answer `capability_not_supported`): needs local payment records from the Stripe webhooks and the price decision above. Source: LW-STD-IPI roadmap 7.4.
 - [ ] **Optional: Redis throttling and cache** if traffic grows. Source: the 2026-05-24 audit (`luminaw-os-back`, `docs/products/okroot/audit-2026-05-24.md`).
 
 ## Deploy runner
@@ -87,7 +91,7 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 ### Next
 
 - [x] **Bring `dev` into the branch**: merged on 2026-12-12 with #225 (libc upgrade, applied to `api/Dockerfile`).
-- [ ] **#219** (`feature/internal-commercial-api`, open and red) adds `apps/catalog/` at the old root: when it merges into `dev`, merge `dev` again and move `apps/catalog/` under `api/`.
+- [x] **#219** (`feature/internal-commercial-api`) was written for the old root; its `apps/catalog/` and `apps/commercial/` now live under `api/`, `ops/commercial-daily.sh` under `deploy/`.
 - [ ] **Open the single pull request** `chore/monorepo-prep` into `dev` only when every migration item is done (owner rule: commits and pushes only until then; #222 and #227 were opened early and closed). Merging it needs the owner to switch the required check of `dev` to `gate`.
 - [ ] **Production of okroot-back**: the `main` CD of 2026-12-11 failed on Trivy (libc, fixed by #225 on `dev`), so production still runs the previous api image. The owner decided not to block the migration on it (no users yet); it ships with the next `stg -> main` promotion.
 - [x] **ui imports**: `ui/src` imports through `#ui/*` (package.json `imports`, one entry per folder with its extension so TypeScript resolves it from ui and from web) and ESLint rejects relative imports. `@/` would collide with web's alias.
@@ -205,8 +209,8 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 ### 3. Path standard
 
-- [ ] **`shared-no-parent-paths.yml` on every PR**: no `paths.yml` caller on `dev`; it is only on open PR #192 `refactor/adopt-path-standard`. Merge #192.
-- [ ] **Ruff bans relative imports (`TID252`)**: `pyproject.toml` `[tool.ruff.lint] select` has no `TID`; 65 relative imports at the audit (`from .models import ...`, `apps/users/serializers.py` line 13).
+- [x] **`shared-no-parent-paths.yml` on every PR**: `.github/workflows/paths.yml` calls it; it skips vendored agent skills, the Capacitor-generated `web/android` and `web/ios` projects and the obsolete `web/.claude/skills/`. Replaces the stale PR #192.
+- [x] **Ruff bans relative imports (`TID252`)**: `api/pyproject.toml` selects `TID` with `ban-relative-imports = "all"`; every relative import is now absolute from the package root.
 
 ### 4. Pull request flow into `dev`
 

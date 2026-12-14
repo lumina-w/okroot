@@ -3,8 +3,8 @@ import type { RouteObject } from "react-router-dom";
 
 import { ProtectedRoute } from "@/shared/components/ProtectedRoute";
 
-const RecetasPage = lazy(() => import("./pages/RecetasPage"));
-const RecetaDetailPage = lazy(() => import("./pages/RecetaDetailPage"));
+const RecetasPage = lazy(() => import("@/features/recipes/pages/RecetasPage"));
+const RecetaDetailPage = lazy(() => import("@/features/recipes/pages/RecetaDetailPage"));
 
 export const recipesRoutes: RouteObject[] = [
   {

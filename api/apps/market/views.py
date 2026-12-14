@@ -4,8 +4,8 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import BaseFood, MarketItem
-from .serializers import (
+from apps.market.models import BaseFood, MarketItem
+from apps.market.serializers import (
     BaseFoodListResponseSerializer,
     BaseFoodSerializer,
     MarketItemResponseSerializer,
@@ -14,7 +14,7 @@ from .serializers import (
     WeeklyMarketResponseSerializer,
     WeeklyMarketSerializer,
 )
-from .services import get_week_start, regenerate_weekly_market
+from apps.market.services import get_week_start, regenerate_weekly_market
 
 
 @extend_schema_view(

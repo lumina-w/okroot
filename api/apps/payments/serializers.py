@@ -1,9 +1,9 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from . import services
-from .constants import SCAN_QUOTA_PERIOD
-from .models import Subscription
+from apps.payments import services
+from apps.payments.constants import SCAN_QUOTA_PERIOD
+from apps.payments.models import Subscription
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):

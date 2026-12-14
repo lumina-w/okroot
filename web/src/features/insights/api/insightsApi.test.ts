@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
 
 import { configureApiAuth, isApiError, API_BASE_URL } from "@/shared/api";
-import { insightsApi } from "./insightsApi";
+import { insightsApi } from "@/features/insights/api/insightsApi";
 import { server } from "@/test/mocks/server";
 
 describe("insightsApi", () => {

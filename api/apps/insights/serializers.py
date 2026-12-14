@@ -1,7 +1,7 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import WaterLog
+from apps.insights.models import WaterLog
 
 
 class WaterLogSerializer(serializers.ModelSerializer):

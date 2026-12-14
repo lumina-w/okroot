@@ -12,8 +12,8 @@ from rest_framework_simplejwt.views import (  # noqa: F401 — re-exported for u
     TokenRefreshView,
 )
 
-from .models import UserTrigger
-from .serializers import (
+from apps.users.models import UserTrigger
+from apps.users.serializers import (
     AccountDeletionResponseSerializer,
     AppleAuthSerializer,
     ChangePasswordSerializer,
@@ -37,7 +37,7 @@ from .serializers import (
     UserTriggerResponseSerializer,
     UserTriggerSerializer,
 )
-from .services import (
+from apps.users.services import (
     AccountDeletionError,
     AccountDeletionUnavailable,
     AppleAuthenticationError,
@@ -57,7 +57,7 @@ from .services import (
     send_email_confirmation,
     set_initial_password,
 )
-from .utils import calculate_calorie_target, calculate_tdee
+from apps.users.utils import calculate_calorie_target, calculate_tdee
 
 
 def _token_response(user):

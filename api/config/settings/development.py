@@ -5,7 +5,7 @@ import environ
 # Load .env before importing base so env vars are available when base runs
 environ.Env.read_env(Path(__file__).resolve().parent.parent.parent / ".env")
 
-from .base import *  # noqa: F401, F403
+from config.settings.base import *  # noqa: F401, F403
 
 DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "*"]
@@ -37,7 +37,8 @@ AXES_ENABLED = False
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_THROTTLE_CLASSES": [],
-    "DEFAULT_THROTTLE_RATES": {},
+    # Views that name their own throttle scope still need a rate.
+    "DEFAULT_THROTTLE_RATES": {"internal": "10000/min", "public_catalog": "10000/min"},
 }
 
 try:

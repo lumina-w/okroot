@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import type { PropsWithChildren } from "react";
 
-import { useScanner } from "./useScanner";
+import { useScanner } from "@/features/scanner/hooks/useScanner";
 import { useScannerStore } from "@/features/scanner/stores/scanner";
 import { initAuthBridge } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";

@@ -7,9 +7,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import services
-from .models import WaterLog
-from .serializers import (
+from apps.insights import services
+from apps.insights.models import WaterLog
+from apps.insights.serializers import (
     GlycemicEnvelopeSerializer,
     GlycemicErrorSerializer,
     GlycemicResponseSerializer,

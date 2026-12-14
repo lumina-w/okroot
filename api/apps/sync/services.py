@@ -35,8 +35,7 @@ from apps.recipes.services import (
 )
 from apps.scanner.serializers import ScanEntryCreateSerializer
 from apps.scanner.services import analyze_scan_image
-
-from .models import PendingOperation
+from apps.sync.models import PendingOperation
 
 logger = logging.getLogger(__name__)
 

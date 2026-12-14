@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import App from "./App";
+import App from "@/app/App";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { NativeDeepLinkHandler } from "@/shared/components/NativeDeepLinkHandler";
 import { initAuthBridge } from "@/shared/api";

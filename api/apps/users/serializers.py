@@ -9,9 +9,8 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
-
-from .models import User, UserTrigger
-from .utils import calculate_calorie_target, calculate_tdee
+from apps.users.models import User, UserTrigger
+from apps.users.utils import calculate_calorie_target, calculate_tdee
 
 MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
 _AVATAR_DATA_URI_RE = re.compile(

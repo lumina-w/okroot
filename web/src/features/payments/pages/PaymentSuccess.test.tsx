@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
-import PaymentSuccess from "./PaymentSuccess";
+import PaymentSuccess from "@/features/payments/pages/PaymentSuccess";
 import { useSubscriptionStore } from "@/features/payments/stores/subscription";
 import { server } from "@/test/mocks/server";
 import { API_BASE_URL } from "@/shared/api";

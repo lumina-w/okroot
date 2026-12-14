@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import { MacrosGrid } from "./MacrosGrid";
+import { MacrosGrid } from "@/features/scanner/components/MacrosGrid";
 
 describe("MacrosGrid", () => {
   it("renders nothing when macros is undefined", () => {

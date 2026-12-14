@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 
-import { ScannerEmptyState } from "./ScannerEmptyState";
+import { ScannerEmptyState } from "@/features/scanner/components/ScannerEmptyState";
 
 describe("ScannerEmptyState", () => {
   it("calls onOpenCamera when 'Tomar foto' is clicked", () => {
