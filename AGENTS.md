@@ -73,7 +73,7 @@ make build                   # build the dev image (installs deps from uv.lock)
 make lock                    # refresh uv.lock after editing pyproject.toml
 
 # Run / migrate
-make up                      # api (runserver) + PostgreSQL on http://localhost:8002
+make up                      # api (runserver) + PostgreSQL on http://api.okroot.localhost:8002
 make migrate                 # apply migrations
 make makemigrations          # generate migrations from model changes
 make shell                   # shell_plus from django-extensions
