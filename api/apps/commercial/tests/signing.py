@@ -44,9 +44,10 @@ def internal_settings(**extra: Any) -> override_settings:
     )
 
 
+# The gitleaks marker below: `key` is a type annotation, not a secret.
 def make_token(
     *,
-    key: Ed25519PrivateKey | None = None,  # gitleaks:allow (a type annotation, not a key)
+    key: Ed25519PrivateKey | None = None,  # gitleaks:allow
     kid: str = KID,
     **claims: Any,
 ) -> str:
