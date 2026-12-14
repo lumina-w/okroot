@@ -12,8 +12,9 @@
 # nginx.local.conf serves plain HTTP with no TLS, and production.py
 # defaults SECURE_SSL_REDIRECT to True, which redirects every request to
 # https and loops forever behind a proxy that never sends "https" (see
-# the comment in deploy/nginx/nginx.local.conf). ALLOWED_HOSTS is relaxed the
-# same way so the container answers on localhost without extra setup.
+# the comment in deploy/nginx/nginx.local.conf). ALLOWED_HOSTS admits the
+# registry hostname (api.okroot.localhost) plus `localhost` for the in-container
+# healthcheck. Nginx publishes the api port (8002), so stop `make up` first.
 
 networks:
   okroot-local:
@@ -58,7 +59,7 @@ services:
       # Overrides that make config.settings.production usable behind
       # nginx.local.conf's plain-HTTP proxy (see the file header).
       SECURE_SSL_REDIRECT: "False"
-      ALLOWED_HOSTS: "localhost,127.0.0.1,web,okroot-back-api-docs.localhost"
+      ALLOWED_HOSTS: "api.okroot.localhost,localhost,web"
       DATABASE_URL: "postgres://okroot:okroot@db:5432/okroot_local"
     depends_on:
       db:
@@ -79,7 +80,7 @@ services:
     container_name: okroot-nginx-local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8008:80"
+      - "127.0.0.1:8002:80"
     volumes:
       - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
     depends_on:

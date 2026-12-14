@@ -1,6 +1,6 @@
 #!/bin/bash
 # CORS verification script
-ORIGIN="http://localhost:5173"
+ORIGIN="http://app.okroot.localhost:5175"
 BACKEND="https://app.okroot.co"
 
 echo "Testing preflight OPTIONS to $BACKEND/api/auth/login/"

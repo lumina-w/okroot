@@ -49,7 +49,7 @@ Run from the repository root:
 | `pnpm --filter @okroot/ui run lint` | ESLint over `src/` |
 | `pnpm --filter @okroot/ui run typecheck` | TypeScript, no emit |
 | `pnpm --filter @okroot/ui run test` | Vitest (happy-dom) |
-| `pnpm dev --filter=@okroot/ui` | Storybook at http://localhost:6016 |
+| `pnpm dev --filter=@okroot/ui` | Storybook at http://ui.okroot.localhost:6016 |
 | `pnpm --filter @okroot/ui run storybook:build` | Static Storybook in `ui/storybook-static/` |
 | `pnpm --filter @okroot/ui run test:a11y` | WCAG 2.2 AA audit (Playwright + axe) of every story in the built Storybook; run `storybook:build` first |
 
