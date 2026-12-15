@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   analyze:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v3.1.5
+    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v4.2.0
     permissions:
       security-events: write
       actions: read
@@ -32,7 +32,7 @@ jobs:
   # web/, ui/, page/ and docs/. A separate job, not a matrix, so the Python
   # check keeps the `analyze / analyze` name branch protection requires.
   analyze-js:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v3.1.5
+    uses: lumina-w/engineering-standards/.github/workflows/shared-codeql.yml@v4.2.0
     permissions:
       security-events: write
       actions: read
