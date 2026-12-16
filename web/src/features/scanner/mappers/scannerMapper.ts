@@ -8,15 +8,15 @@ import type {
 /**
  * ScanMacros (backend) and Macros (shared, required numeric fields) don't
  * share field names, and ScanMacros has no home for `fiber_g`. Only resolve
- * a Macros object when calories/protein/carbs/fat are all present.
+ * a Macros object when kcal/protein/carbs/fat are all present.
  */
 function mapScanMacros(macros?: ScanMacros | null): Macros | undefined {
   if (!macros) return undefined;
-  const { calories, protein_g, carbs_g, fat_g } = macros;
-  if (calories == null || protein_g == null || carbs_g == null || fat_g == null) {
+  const { kcal, protein_g, carbs_g, fat_g } = macros;
+  if (kcal == null || protein_g == null || carbs_g == null || fat_g == null) {
     return undefined;
   }
-  return { kcal: calories, protein: protein_g, carbs: carbs_g, fat: fat_g };
+  return { kcal, protein: protein_g, carbs: carbs_g, fat: fat_g };
 }
 
 /** Single source of truth for ScanEntry (backend, snake_case) → camelCase domain. */

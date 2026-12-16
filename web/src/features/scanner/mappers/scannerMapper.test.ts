@@ -47,11 +47,11 @@ describe("mapScanEntry", () => {
     });
   });
 
-  it("resolves macros when calories/protein/carbs/fat are all present", () => {
+  it("resolves macros when kcal/protein/carbs/fat are all present", () => {
     const domain = mapScanEntry(
       makeEntry({
         macros: {
-          calories: 120,
+          kcal: 120,
           protein_g: 3,
           carbs_g: 20,
           fat_g: 2,
@@ -71,7 +71,7 @@ describe("mapScanEntry", () => {
   it("drops macros when any required field is missing (fiber_g has no home in Macros)", () => {
     const domain = mapScanEntry(
       makeEntry({
-        macros: { calories: 120, protein_g: null, carbs_g: 20, fat_g: 2 },
+        macros: { kcal: 120, protein_g: null, carbs_g: 20, fat_g: 2 },
       }),
     );
 
@@ -92,7 +92,7 @@ describe("mapScanEntryToScanResult", () => {
   it("bridges the domain shape into the legacy ScanResult contract used by the shared store", () => {
     const result = mapScanEntryToScanResult(
       makeEntry({
-        macros: { calories: 120, protein_g: 3, carbs_g: 20, fat_g: 2 },
+        macros: { kcal: 120, protein_g: 3, carbs_g: 20, fat_g: 2 },
       }),
     );
 
