@@ -48,7 +48,6 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 ## Product work
 
 - [ ] **Phase 2: "what is in my fridge" matcher**: no code yet (the placeholder tests were removed in `08b010d`). Source: `CLAUDE.md` phase table.
-- [ ] **Align the scanner macro keys with the app** (`kcal` vs `calories`): the app assumes the `ScanMacros` field names. Also in okroot-front. Source: status #1.
 - [ ] **Single source for recipes**: make the curated catalog in `apps/recipes` (managed from Django Admin and `seed_data.py`) the only source and expose a public read-only endpoint, `GET /api/recipes/public/` (it does not exist yet), that okroot-page consumes at build time. Also in okroot-page. Source: `README.md`, status #20.
   - Every recipe stays free of gluten, lactose and added sugar.
   - The app filters recipes by the user's conditions (`is_celiaca`, `is_diabetica`, `is_lactosa`); the landing groups them by type only, without filtering by condition.

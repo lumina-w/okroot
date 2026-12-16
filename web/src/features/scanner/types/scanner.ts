@@ -23,16 +23,18 @@ export type UnreadableReason =
   | "no_ingredients_list";
 
 /**
- * Estimated macros for the scanned product. Keys mirror the backend serializer;
- * every field is optional/nullable and rendered defensively (confirm exact key
- * names with backend if a value doesn't show).
+ * Macros per serving read from the label's nutrition table. Keys mirror the
+ * ones `apps/scanner/services.py` stores (`_MACRO_KEY_MAP`); every field is
+ * optional/nullable because the label may not show it.
  */
 export interface ScanMacros {
-  calories?: number | null;
+  serving?: string | null;
+  kcal?: number | null;
   protein_g?: number | null;
   carbs_g?: number | null;
   fat_g?: number | null;
   fiber_g?: number | null;
+  sugars_g?: number | null;
 }
 
 export interface ScanConditionEvaluation {
@@ -104,7 +106,7 @@ export interface ScanResultDomain {
   ingredientDetails?: ScanIngredientDetailDomain[];
   suggestedComplements?: string[];
   complementDetails?: ScanComplementDetail[];
-  /** Resolved from ScanMacros; only set when calories/protein/carbs/fat are all present. */
+  /** Resolved from ScanMacros; only set when kcal/protein/carbs/fat are all present. */
   macros?: Macros;
   tokensUsed?: number;
   scannedAt?: string;
