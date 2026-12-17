@@ -12,7 +12,16 @@ this file is specific to this repo and wins where they overlap.
 
 Root is a nutrition PWA backend built with Django + DRF + PostgreSQL.
 Target users: people with celiac disease, diabetes, and/or lactose intolerance.
-This repo is the API only. Frontend lives in `lumina-w/okroot-front` (React + Vite).
+This repo is the okroot monorepo: the Django API in `api/`, the React + Vite web
+app in `web/` (imported from `lumina-w/okroot-front`; its own guide is `web/CLAUDE.md`)
+the design system `@okroot/ui` in `ui/` (foundation tokens, brand files, fonts,
+Tailwind theme and components; guide in `ui/docs/tokens.md`, consumed
+by web as `workspace:^`, versioned but never published) and the Astro landing page
+in `page/` (imported from `lumina-w/okroot-page`, deployed by Vercel with Root
+Directory `page`; its own guide is `page/CLAUDE.md`). `docs/` (imported from
+`lumina-w/okroot-docs`) is the public customer docs site (`docs.okroot.co`), a
+static Astro site that renders `@okroot/ui` components to HTML; its publication is
+pending (`docs/roadmap.md`).
 
 ## Owner
 
@@ -23,7 +32,7 @@ The codebase is proprietary (see `LICENSE`); not open source.
 ## Stack
 
 - Python 3.12
-- Django 5.1 + Django REST Framework 3.15
+- Django 5.2 + Django REST Framework 3.18
 - PostgreSQL (SQLite fallback in dev)
 - SimpleJWT for authentication
 - Anthropic API for AI-powered label scanning
@@ -33,19 +42,29 @@ The codebase is proprietary (see `LICENSE`); not open source.
 
 ## Project structure
 
-All apps live inside `apps/`. Never create apps at the root level.
+The Django project is the `api/` component of the okroot monorepo; every
+path in this file under `apps/` and `config/` is relative to `api/`.
+`deploy/` holds what the VPS runs (compose files, nginx, deploy, backup and
+cron scripts). All apps live inside `apps/`. Never create apps at the root level.
 
 ```
 apps/
-├── users/      # Auth + profile + onboarding + TDEE + triggers     — implemented
-├── scanner/    # Food label scanning via Anthropic + monthly quota — implemented
-├── diary/      # Daily food log + macros + health log              — implemented
-├── recipes/    # Curated recipe library + favorites + shopping     — implemented
-├── insights/   # Weekly summary, streak, glycemic, water           — implemented
-├── market/     # Weekly market from a base-food catalog            — implemented
-├── payments/   # Subscriptions + Stripe + webhooks                 — implemented
-└── sync/       # Offline-first batch sync + idempotency log         — implemented
+├── users/      # Auth + profile + onboarding + TDEE + triggers    : implemented
+├── scanner/    # Food label scanning via Anthropic + monthly quota: implemented
+├── diary/      # Daily food log + macros + health log             : implemented
+├── recipes/    # Curated recipe library + favorites + shopping    : implemented
+├── insights/   # Weekly summary, streak, glycemic, water          : implemented
+├── market/     # Weekly market from a base-food catalog           : implemented
+├── payments/   # Subscriptions + Stripe + webhooks                : implemented
+├── sync/       # Offline-first batch sync + idempotency log        : implemented
+├── catalog/    # Product catalog: public read + Lúmina OS editing  : implemented
+└── commercial/ # Internal API for Lúmina OS (no billing yet)       : implemented
 ```
+
+`catalog` and `commercial` follow the shared Lúmina W contracts vendored in
+`contract/` (see `contract/README.md`) instead of this repo's envelope, and
+`commercial` owns the opaque account id (`AccountKey`): never expose `User.pk`
+outside OKroot.
 
 ## Settings structure
 
@@ -102,7 +121,10 @@ the Stripe webhook (`POST /api/payments/webhook/stripe/`,
 which authenticates by signature instead of JWT), and the two native app-link
 files (`GET /.well-known/apple-app-site-association`, `GET /.well-known/assetlinks.json`),
 which return the raw JSON Apple and Google expect instead of the envelope.
-`GET /api/health/` is also public (liveness probe).
+`GET /api/health/` is also public (liveness probe), and so is the product
+catalog under `GET /api/v1/public/` (product, features, plans, FAQs,
+parameters). Everything under `/internal/` authenticates Lúmina OS with a
+signed service assertion instead of a user JWT (docs/API.md).
 
 ### API reference (OpenAPI)
 
@@ -113,6 +135,10 @@ non-staff 403). No `/v1/` prefix because the API itself is unversioned.
 Swagger/ReDoc assets come from `drf-spectacular-sidecar` (no CDN) and the two
 UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 `/internal/` routes are dropped from the schema by a preprocessing hook.
+The committed contract is `api/openapi.yaml`: regenerate it with
+`pnpm run api:openapi` after changing an endpoint or serializer, or the
+drift test in `apps/users/tests/test_api_docs.py` fails. `apps/users/schema.py`
+documents `ActiveAccountJWTAuthentication` as the bearer JWT scheme.
 
 ### Migrations
 
@@ -127,12 +153,12 @@ UI pages send `API_DOCS_CONTENT_SECURITY_POLICY` (`config/api_docs.py`).
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (581 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (629 tests today)
 
 ### Linting and formatting
 
 - Tool: **Ruff** (replaces black + isort + flake8)
-- Config in `pyproject.toml` (`[tool.ruff]`)
+- Config in `api/pyproject.toml` (`[tool.ruff]`)
 - `make lint` — check
 - `make format` — apply formatting
 - `make lint-fix` — auto-fix what it can
@@ -269,15 +295,16 @@ for checks that need the same runner).
 ## Deploy runner: persistent `[okroot-vps]`, deploy only
 
 The VPS only runs staging and production: it pulls images by digest and never builds or pushes
-anything. `cd-production.yml` → `docker-publish` builds, scans and pushes on `ubuntu-latest`.
-Only `cd-production.yml` → `deploy` and `deploy-on-dispatch.yml` → `deploy` run on OKroot's own
+anything. `cd.yml` → `api-publish` builds, scans and pushes `okroot-api` on `ubuntu-latest`.
+`cd.yml` → `web-publish` does the same for `okroot-web`.
+Only `cd.yml` → `deploy` runs on OKroot's own
 persistent runner on the shared VPS (`okroot-vps`, org level, `--no-default-labels`, separate from
 TerraCore's `terracore-vps`). These jobs have `contents: read` and `packages: read` only, log in to
 GHCR with the job's `GITHUB_TOKEN` in a per-job `DOCKER_CONFIG` and log out at the end, so no registry
 credential persists on the VPS. The runner only dials out to github.com and deploys in place
-(`deploy.sh`, `ops/deploy-front.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
-is root-equivalent on the VPS: keep that label on those push/dispatch jobs only, never on `ci.yml` or
-any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy runner.
+(`deploy/deploy.sh`), with no SSH and no `HOSTINGER_*` key. Its user is in the `docker` group, which
+is root-equivalent on the VPS: keep that label on that push job only, never on `ci.yml` or
+any job that runs for `pull_request`. Setup: `deploy/DEPLOYMENT.md` → Deploy runner.
 
 ## Git
 
@@ -289,7 +316,9 @@ any job that runs for `pull_request`. Setup: `docs/DEPLOYMENT.md` → Deploy run
 
 <!-- shared-git-flow:end -->
 
-**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. Every job builds the `dev` stage of `Dockerfile` (with `PYTHON_VERSION` from `.python-version`) and runs inside it; nothing installs on the runner. `Lint (ruff)` (`ruff check` + `ruff format --check`, plus `ops/tests/backup-pg.test.sh`) runs first; `Check migrations` (`makemigrations --check --dry-run`) and `Tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `Build production image` builds the `runtime` stage after both. The `gate` job requires all four.
+**CI in this repo.** `.github/workflows/ci.yml` runs on pull requests only (opened, synchronize, reopened), not on push. A `changes` job decides which components the PR touched. When `api/` changed, every api job builds the `dev` stage of `api/Dockerfile` (with `PYTHON_VERSION` from `api/.python-version`) and runs inside it, with `api/` mounted; nothing installs on the runner. `api / lint` (`ruff check` + `ruff format --check`) runs first; `api / migrations` (`makemigrations --check --dry-run`) and `api / tests` (`manage.py test apps/` against a PostgreSQL 16 service) wait for it; `api / production image` builds the `runtime` stage after both. When `ui/` changed, `ui / verify` checks that the generated token CSS and the apps' brand-file copies are up to date (`tokens:check`, `brand:check`), then runs its lint, typecheck, Vitest, the Storybook build and a WCAG 2.2 AA audit of every story (Playwright + axe). When `page/` changed, `page / verify` runs `astro check` and the Astro build (Vercel deploys it, not `cd.yml`). When `docs/` or `ui/` changed, `docs / verify` runs `astro check`, the build and a WCAG 2.2 AA audit of every page in its sitemap (Playwright + axe). When `web/` or `ui/` changed (web builds `@okroot/ui` from source), `web / verify` (lint, typecheck, Vitest, build on the runner with the workspace lockfile) and then `web / production image` (`web/Dockerfile` from the root) run. When `deploy/` changed, `deploy / scripts` checks the syntax of the deploy scripts and runs `deploy/tests/`. When a `package.json`, `lefthook.yml`, `scripts/` or `.nvmrc` changed, `workspace` installs the pnpm workspace from the frozen lockfile and checks that every root script is described and every Turborepo task resolves. `gate`, the only required check, needs every job and `gitleaks`, and fails when one failed or was cancelled.
+
+**CD and releases.** `cd.yml` runs on push to `stg` and `main`: it builds and pushes `ghcr.io/lumina-w/okroot-api` only when `api/` changed and `ghcr.io/lumina-w/okroot-web` only when `web/`, `ui/` or the lockfile changed, and redeploys the VPS stack when any of them or `deploy/` changed. `release.yml` versions each component on its own: `api`, `web`, `ui`, `page` and `docs`, each with `<component>-vX.Y.Z-rc.N` on `stg`, `<component>-vX.Y.Z` on `main`, its own `CHANGELOG.md` and the version in its manifest (`[project] version` of `api/pyproject.toml`, `version` of each `package.json`), plus the product manifest `docs/versions.json`. A `ui-v*` release also gets the built Storybook as a `storybook-<tag>.tar.gz` asset.
 
 ### Issue labels
 
@@ -308,7 +337,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 581 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 629 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -319,7 +348,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Do NOT use `django-rest-auth` or `dj-rest-auth`
 - Do NOT put frontend code, HTML, or templates anywhere
 - Do NOT use `pip`, `pipenv` or `poetry`, and do not install anything on the host. Declare a
-  dependency in `pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
+  dependency in `api/pyproject.toml` (`[project] dependencies` for runtime, the `dev` dependency
   group for tooling), run `make lock` to refresh the hashed `uv.lock`, then `make up` to rebuild
 - Do NOT create migrations manually — always use `makemigrations`
 - Do NOT modify `AUTH_USER_MODEL` after the initial migration
@@ -347,21 +376,21 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Deployment target
 
 - Platform: Hostinger VPS with Docker Compose. CI builds and scans the separate
-  `okroot-front` and `okroot-back` images, pushes immutable digests to GHCR, and
+  `okroot-web` and `okroot-api` images, pushes immutable digests to GHCR, and
   the VPS only pulls them. No application image is built on the VPS.
 - Environment variables live in the untracked VPS `.env` file, never in code.
 - Deploy: pull both application images, back up PostgreSQL, run `migrate
   --noinput` and `createcachetable`, then recreate the Compose services.
 - Health check: `GET /api/health/` (plain Django view, no DB, no DRF auth or
-  throttling). Used by `deploy.sh`, and both Compose files.
+  throttling). Used by `deploy/deploy.sh`, and both Compose files.
 - Production trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`) behind
   Nginx, and uses `DatabaseCache` (the `django_cache` table) so DRF
   throttle counters are shared across Gunicorn workers.
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
-- Runbook: `docs/DEPLOYMENT.md`. Staging and production use isolated Compose
-  projects behind host Nginx. `ops/validate-production.sh` must pass before any
-  deploy; `ops/deploy-front.sh` restores the previous frontend digest if the
-  internal health check fails.
+- Runbook: `deploy/DEPLOYMENT.md`. Staging and production use isolated Compose
+  projects behind host Nginx. `deploy/validate-production.sh` must pass before any
+  deploy; `deploy/deploy-front.sh` (manual web rollback) restores the previous
+  digest if the internal health check fails.
 
 ## Offline-first sync
 
@@ -393,4 +422,4 @@ code:
 - **Logging.** Use the `apps.sync.services` logger
   (`sync.batch.{start,op_failed,done}`) — don't add per-app sync logs.
 
-See `docs/API.md` for the public endpoint contract.
+See `api/docs/API.md` for the public endpoint contract.

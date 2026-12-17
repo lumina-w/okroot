@@ -1,0 +1,96 @@
+/* OKroot Design System v2.0 — Tailwind v4 @theme
+   Reemplaza el bloque @theme de src/styles/globals.css.
+   Fuente: docs/DESIGN-SYSTEM.md */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+@theme {
+  /* Marca */
+  --color-primary: #9433ea;
+  --color-primary-hover: #581c87;
+  --color-accent: #581c87;
+  --color-violet-deep: #7a1fd9;
+  --color-violet-soft: #f3edff;
+  --color-violet-mist: #ece1ff;
+  --color-violet-on: #e9d4ff;
+  --color-violet-line: #c9b3f2;
+
+  /* Superficies */
+  --color-cream: #faf8f5;
+  --color-cream-deep: #f4f0ea;
+  --color-cream-warm: #f3eee5;
+  --color-white: #ffffff;
+
+  /* Texto */
+  --color-ink: #141414;
+  --color-ink-2: #2a2a2a;
+  --color-muted: #646464;
+  --color-faint: #6b665e;
+
+  /* Bordes */
+  --color-line: #e6e1d8;
+  --color-line-strong: #8c8780;
+
+  /* Estados */
+  --color-ok: #047857;
+  --color-ok-bg: #eaf6ef;
+  --color-caution: #8a6326;
+  --color-caution-bar: #b8863a;
+  --color-caution-bg: #f7efe2;
+  --color-no: #b23b3b;
+  --color-no-bg: #fbeded;
+
+  /* Tipografía */
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --text-verdict: 64px;      --text-verdict--line-height: 0.85; --text-verdict--letter-spacing: -0.06em;
+  --text-title-auth: 42px;   --text-title-auth--line-height: 1;  --text-title-auth--letter-spacing: -0.045em;
+  --text-title: 40px;        --text-title--line-height: 1;       --text-title--letter-spacing: -0.045em;
+  --text-title-detail: 36px; --text-title-detail--line-height: 1.02; --text-title-detail--letter-spacing: -0.04em;
+  --text-section: 22px;      --text-section--letter-spacing: -0.03em;
+  --text-card: 18px;         --text-card--letter-spacing: -0.02em;
+  --text-body-lg: 16px;      --text-body-lg--line-height: 1.55;
+  --text-body: 15px;         --text-body--line-height: 1.55;
+  --text-body-sm: 14px;      --text-body-sm--line-height: 1.5;
+  --text-label: 13px;
+  --text-micro: 12px;        --text-micro--letter-spacing: 0.08em;
+  --text-nav: 11px;
+
+  /* Radios */
+  --radius-check: 8px;
+  --radius-tile: 12px;
+  --radius-input: 16px;
+  --radius-select: 20px;
+  --radius-card: 24px;
+  --radius-hero: 28px;
+  --radius-full: 9999px;
+
+  /* Sombras */
+  --shadow-cta: 0 8px 24px -8px rgb(148 51 234 / 0.55);
+  --shadow-feature: 0 24px 60px -30px rgb(88 28 135 / 0.45);
+  --shadow-nav: 0 12px 30px -18px rgb(59 15 94 / 0.35);
+
+  /* Movimiento */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-verdict-in: verdict-in 600ms var(--ease-soft) both;
+  --animate-sheet-in: sheet-in 320ms var(--ease-soft) both;
+  --animate-fade-in: fade-in 200ms ease-out both;
+  --animate-scan-line: scan-line 1.8s var(--ease-soft) infinite;
+  --animate-spin: spin 0.8s linear infinite;
+}
+
+@keyframes verdict-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scan-line { 0% { top: 8%; } 50% { top: 86%; } 100% { top: 8%; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@layer utilities {
+  .bg-hero { background: radial-gradient(120% 520px at 0% 0%, #ece1ff 0%, #faf8f5 55%, #faf8f5 100%) no-repeat, #faf8f5; }
+  .bg-feature { background: linear-gradient(155deg, #9433ea 0%, #581c87 100%); }
+  .text-gradient { background: linear-gradient(135deg, #9433ea, #581c87); -webkit-background-clip: text; background-clip: text; color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

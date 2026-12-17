@@ -1,0 +1,39 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+
+# Astro / Vite / TS caches
+.astro
+.vite
+*.tsbuildinfo
+
+# Env (keep the example)
+.env
+.env.*
+!.env.example
+*.local
+
+# Vercel CLI
+.vercel
+
+# Editor / IDE
+.vscode
+.idea
+*.swp
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Tooling local state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

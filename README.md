@@ -30,7 +30,7 @@
 | Layer | Technology |
 |---|---|
 | **Language** | Python 3.12 |
-| **Framework** | Django 5.1 + Django REST Framework 3.15 |
+| **Framework** | Django 5.2 + Django REST Framework 3.18 |
 | **Database** | PostgreSQL (production), SQLite fallback for local dev |
 | **Authentication** | JWT via `djangorestframework-simplejwt` 5.3 + Google ID-token verification via `google-auth` 2 |
 | **AI** | Claude (`claude-sonnet-5-5`) via the official Anthropic Python SDK (`anthropic` 0.30) for food-label analysis |
@@ -61,23 +61,25 @@
 - **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers. Staff accounts only (JWT or Django admin session); assets are self-hosted via `drf-spectacular-sidecar`.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **581 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency). External providers are mocked, so the suite runs offline and deterministically.
+- **629 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency, product catalog, internal API for Lúmina OS). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
 ### Prerequisites
 
-- Docker with the Compose plugin and `make`. Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
+- Docker with the Compose plugin, Node 24 with `pnpm@11.10.0` (or `make`). Python, PostgreSQL and every dependency run in containers; nothing installs on the workstation.
 - An [Anthropic API key](https://console.anthropic.com/) (needed for the scanner to function; the endpoint degrades to a graceful `unknown` verdict without one)
 
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/lumina-w/okroot-back.git
-cd okroot-back
+git clone https://github.com/lumina-w/okroot.git
+cd okroot
 ```
 
-Dependencies are declared in `pyproject.toml` and locked with hashes in `uv.lock`. They install only when the `dev` image of `Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
+Dependencies are declared in `api/pyproject.toml` and locked with hashes in `api/uv.lock`. They install only when the `dev` image of `api/Dockerfile` builds. After changing a dependency, run `make lock` and then `make up`.
+
+With Node and pnpm, `pnpm run setup` installs the workspace tools and git hooks and builds the `dev` image; `pnpm run help` lists every command (`pnpm run dev`, `pnpm run test`, `pnpm run check`, `pnpm run db:migrate`...). They run the api in the same container as `make`.
 
 ### 2. Configure environment
 
@@ -100,30 +102,30 @@ make superuser
 make up
 ```
 
-This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://localhost:8002/api/**
+This builds the `dev` image and starts the API (Django `runserver` with the source bind-mounted) and PostgreSQL 16. The API is available at **http://api.okroot.localhost:8002/api/**
 
-Interactive Swagger UI (staff only, log in at `/admin/` first): **http://localhost:8002/api/docs/**
+Interactive Swagger UI (staff only, log in at `/admin/` first): **http://api.okroot.localhost:8002/api/docs/**
 
-To try the production image behind Nginx instead, use `docker-compose.local.yml` (see its header).
+Django admin: **http://api.okroot.localhost:8002/admin/**
 
-Django admin: **http://okroot-back-api-docs.localhost:8008/admin/**
+To try the production image behind Nginx instead, use `deploy/docker-compose.local.yml` (see its header). It serves the same address, so stop `make up` first.
 
 ### Try it with curl
 
 ```bash
 # Register
-curl -X POST http://okroot-back-api-docs.localhost:8008/api/auth/register/ \
+curl -X POST http://api.okroot.localhost:8002/api/auth/register/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!","name":"You"}'
 
 # Login (save the access token from the response)
-ACCESS=$(curl -s -X POST http://okroot-back-api-docs.localhost:8008/api/auth/login/ \
+ACCESS=$(curl -s -X POST http://api.okroot.localhost:8002/api/auth/login/ \
   -H "Content-Type: application/json" \
   -d '{"email":"you@example.com","password":"StrongPass123!"}' \
   | python -c "import sys,json; print(json.load(sys.stdin)['data']['access'])")
 
 # Read your profile
-curl http://okroot-back-api-docs.localhost:8008/api/auth/me/ -H "Authorization: Bearer $ACCESS"
+curl http://api.okroot.localhost:8002/api/auth/me/ -H "Authorization: Bearer $ACCESS"
 ```
 
 ## Environment variables
@@ -145,14 +147,14 @@ All variables load from a `.env` file in the project root (via `django-environ`)
 | `ACCOUNT_DELETION_GRACE_DAYS` | Account deletion | Days between a deletion request and the purge. | `30` |
 | `NATIVE_APP_ID` / `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` | App links | Values for `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`; each answers 404 until set. | `co.okroot.app` / `ABCDE12345` / `AA:BB:...` |
 | `EMAIL_BACKEND` / `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` | Prod email | SMTP config for password-reset / email-confirmation mail. Defaults to the console backend in dev. | SendGrid SMTP |
-| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://localhost:5173/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
+| `FRONTEND_PASSWORD_RESET_URL` / `FRONTEND_EMAIL_CONFIRM_URL` | Optional | Frontend pages auth emails link to. Development defaults to `http://app.okroot.localhost:5175/...`; configure the production app URLs in `.env`. | `https://app.okroot.co/reset-password` |
 | `EMAIL_CONFIRMATION_TIMEOUT` | Optional | Email-confirmation link lifetime, seconds (default 24h). | `86400` |
 | `CONTENT_SECURITY_POLICY` | Optional | CSP header value (must allow Cloudinary `img-src`). Empty disables the header. | see `.env.example` |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Payments | Stripe secret key + webhook signing secret. | `sk_live_...` / `whsec_...` |
 | `PRO_PRICE_USD` | Optional | Pro plan price in USD. Default `$4.99`. | `4.99` |
 | `PAYMENTS_SUCCESS_URL` / `PAYMENTS_CANCEL_URL` | Optional | Hosted-checkout return URLs. | `https://app.okroot.co/payments/...` |
 | `SECURE_SSL_REDIRECT` | Optional (prod) | Force HTTPS redirect. Defaults `True`; set `False` only behind a proxy that redirects itself. | `True` |
-| `FRONT_IMAGE_DIGEST` / `BACK_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
+| `FRONT_IMAGE_DIGEST` / `API_IMAGE_DIGEST` | **Prod** | Immutable GHCR digests of `okroot-web` and `okroot-api` consumed by Compose. Tags are not accepted. | `sha256:<64 hex>` |
 
 ## API reference
 
@@ -162,7 +164,7 @@ All endpoints are prefixed with `/api/`. Authenticated endpoints require:
 Authorization: Bearer <access_token>
 ```
 
-Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [docs/API.md](docs/API.md).
+Successful responses use the envelope `{"data": ..., "message": "..."}`; errors use `{"error": "...", "detail": "..."}` with an appropriate status. Interactive docs are auto-generated and staff only (Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, raw schema at `/api/schema/`). The full request/response contract lives in [api/docs/API.md](api/docs/API.md).
 
 ### Auth, `/api/auth/`
 
@@ -296,7 +298,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 make test
 ```
 
-The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **581 tests passing**.
+The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **629 tests passing**.
 
 ### Run one app or layer
 
@@ -317,6 +319,8 @@ make test APPS=apps.payments.tests.test_services
 | `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
 | `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
 | `market` | 16 | Weekly market generation, base catalog, item CRUD |
+| `commercial` | 31 | Internal API for Lúmina OS: service assertions (kid, aud, iss, jti replay), access log, accounts, outbox events, purge tombstones, activity, contract checksum |
+| `catalog` | 15 | Catalog seed (no prices), public reads with ETag, internal editing and scopes, contract checksum and parameters |
 
 ### Lint & format
 
@@ -333,42 +337,56 @@ Configuration lives in `pyproject.toml` (`[tool.ruff]`). Migrations are excluded
 ### Project structure
 
 ```
-okroot-back/
-├── apps/
-│   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
-│   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
-│   ├── diary/        # DayLog, MealEntry, DailyHealthLog, week summary
-│   ├── recipes/      # Curated library, favorites, shopping list, availability
-│   ├── insights/     # Weekly summary, streak, glycemic, water
-│   ├── market/       # Weekly market from a base-food catalog
-│   ├── payments/     # Subscriptions, Stripe, webhooks, quota
-│   └── sync/         # Offline-first batch sync + idempotency audit log
-├── config/
-│   ├── settings/
-│   │   ├── base.py         # Shared settings
-│   │   ├── development.py  # DEBUG=True, SQLite fallback, throttles off
-│   │   └── production.py   # Strict: HSTS, proxy SSL header, DB cache, secure cookies
-│   ├── middleware.py       # ContentSecurityPolicyMiddleware
-│   ├── urls.py             # OKroot router (mounts apps + OpenAPI views)
-│   └── wsgi.py
-├── docs/
-│   ├── API.md              # Full public endpoint contract
-│   ├── DEPLOYMENT.md       # VPS setup, operations and rollback runbook
-│   └── AUDIT-2026-05-24.md # Repository state audit
+okroot/
+├── api/                    # The api component: the Django project
+│   ├── apps/
+│   │   ├── users/        # Custom email user, JWT auth, profile, onboarding, triggers
+│   │   ├── scanner/      # Anthropic food-label analysis + verdicts + monthly quota
+│   │   ├── diary/        # DayLog, MealEntry, DailyHealthLog, week summary
+│   │   ├── recipes/      # Curated library, favorites, shopping list, availability
+│   │   ├── insights/     # Weekly summary, streak, glycemic, water
+│   │   ├── market/       # Weekly market from a base-food catalog
+│   │   ├── payments/     # Subscriptions, Stripe, webhooks, quota
+│   │   ├── sync/         # Offline-first batch sync + idempotency audit log
+│   │   ├── catalog/      # Product catalog: public read + Lúmina OS editing
+│   │   └── commercial/   # Internal API for Lúmina OS: accounts, events, activity
+│   ├── contract/         # Shared Lúmina W contracts, vendored with checksums
+│   ├── config/
+│   │   ├── settings/     # base.py, development.py, production.py
+│   │   ├── middleware.py # ContentSecurityPolicyMiddleware
+│   │   ├── urls.py       # OKroot router (mounts apps + OpenAPI views)
+│   │   └── wsgi.py
+│   ├── docs/
+│   │   ├── API.md        # Full public endpoint contract
+│   │   └── roadmap.md    # Pending work on this repository
+│   ├── Dockerfile        # Stages deps/dev/build/runtime; built from the repo root
+│   ├── CHANGELOG.md      # api releases, written by the release workflow
+│   ├── manage.py
+│   ├── openapi.yaml      # Generated OpenAPI 3 schema
+│   ├── pyproject.toml    # Dependencies, Ruff and project config; api version
+│   └── uv.lock           # Hashed lockfile; `make lock` refreshes it
+├── web/                  # The web component: React + Vite PWA and Capacitor app (see web/README.md)
+├── ui/                   # @okroot/ui: tokens, brand files, fonts, Tailwind theme and components (see ui/README.md)
+├── page/                 # The landing page (Astro), deployed by Vercel (see page/README.md)
+├── docs/                 # Public customer docs site, Astro (publication pending, see docs/roadmap.md)
+├── deploy/               # Everything the VPS runs
+│   ├── DEPLOYMENT.md     # VPS setup, operations and rollback runbook
+│   ├── deploy.sh         # Pull-only VPS deployment entry point (--dry-run checks only)
+│   ├── docker-compose.prod.yml   # PostgreSQL, API, frontend and reverse proxy
+│   ├── docker-compose.local.yml  # The production images locally, behind nginx
+│   ├── nginx/            # Reverse proxy configuration
+│   ├── *.sh              # Backup, restore, cron, digest and validation scripts
+│   └── tests/            # Tests of the deploy scripts
 ├── .env.example
-├── CLAUDE.md               # Architecture + conventions for AI assistants
-├── AGENTS.md               # Quick reference for AI agents
-├── Dockerfile              # Stages deps/dev/build/runtime; CI publishes runtime
-├── compose.yml             # Local dev: api (dev stage) + PostgreSQL 16
-├── Makefile                # Every local command, run in Docker
-├── docker-compose.prod.yml # PostgreSQL, API, frontend and reverse proxy
-├── deploy.sh               # Pull-only VPS deployment entry point
-├── nginx/                  # TLS reverse proxy configuration
-├── ops/                    # PostgreSQL backup and restore scripts
-├── manage.py
-├── pyproject.toml          # Dependencies, Ruff and project config
-├── uv.lock                 # Hashed lockfile; `make lock` refreshes it
-└── schema.yml              # Generated OpenAPI 3 schema
+├── CLAUDE.md             # Architecture + conventions for AI assistants
+├── AGENTS.md             # Quick reference for AI agents
+├── compose.yml           # Local dev: api (dev stage) + PostgreSQL 16
+├── Makefile              # Every local command, run in Docker
+├── package.json          # pnpm workspace root: the standard monorepo commands
+├── pnpm-workspace.yaml   # Workspace packages: api, web, ui and page
+├── turbo.json            # Turborepo tasks
+├── lefthook.yml          # Git hooks: ruff format and commitlint
+└── scripts/              # help, local-only guard and the api container wrapper
 ```
 
 ### Per-app layout (mandatory)
@@ -399,7 +417,7 @@ See [CLAUDE.md](CLAUDE.md) for the full conventions (response envelope, auth def
 Staging and production run as isolated Compose projects on the same Hostinger
 VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
 proxies to loopback ports 8081 and 8080. Both application images are built,
-scanned, and published by GitHub Actions. `deploy.sh` only pulls immutable GHCR
+scanned, and published by GitHub Actions. `deploy/deploy.sh` only pulls immutable GHCR
 digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 
 ### Steps
@@ -407,25 +425,25 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 1. Point `stg.okroot.co` and `app.okroot.co` to the VPS and install the prerequisites.
 2. Create separate `stg` and `main` checkouts, `.env` files, Compose project names, databases, volumes, and backup directories.
 3. Configure host Nginx and TLS for both domains.
-4. Configure the repository variables and secrets in both repositories (see `docs/DEPLOYMENT.md`).
+4. Configure the repository variables and secrets in both repositories (see `deploy/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
 6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`).
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md).
 
 ### Test the production build locally
 
 ```bash
 DJANGO_SETTINGS_MODULE=config.settings.production \
   SECRET_KEY=... ALLOWED_HOSTS=localhost DATABASE_URL=... \
-  CORS_ALLOWED_ORIGINS=http://localhost:5173 \
+  CORS_ALLOWED_ORIGINS=http://app.okroot.localhost:5175 \
   python manage.py check --deploy
 ```
 
 ## Roadmap / Pendientes
 
-Pending work lives in [docs/roadmap.md](docs/roadmap.md).
+Pending work lives in [api/docs/roadmap.md](api/docs/roadmap.md).
 
 ## License
 

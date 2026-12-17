@@ -1,4 +1,4 @@
-# Contributing to okroot-back
+# Contributing to okroot
 
 ## Contents
 
@@ -117,13 +117,26 @@ The exact commands are in [`AGENTS.md`, Commands](/AGENTS.md#commands).
 
 | Check | What it verifies |
 |---|---|
-| `Lint (ruff)` | `ruff check .`, `ruff format . --check` and the backup script test |
-| `Check migrations` | `makemigrations --check --dry-run` finds no missing migration |
-| `Tests` | `python manage.py test apps/` against PostgreSQL 16 |
-| `Build production image` | The `runtime` stage of `Dockerfile` builds |
+| `api / lint` | `ruff check .` and `ruff format . --check` in `api/` |
+| `api / migrations` | `makemigrations --check --dry-run` finds no missing migration |
+| `api / tests` | `python manage.py test apps/` against PostgreSQL 16 |
+| `api / production image` | The `runtime` stage of `api/Dockerfile` builds |
+| `deploy / scripts` | Syntax of every `deploy/` script and their tests |
+| `workspace` | The pnpm lockfile matches, every root script is described, Turborepo resolves every task |
+| `gitleaks` | The pull request's commits hold no secret |
 
-The `ci` gate job requires the four above. `gitleaks` also scans the pull
-request's commits for secrets.
+The `api` jobs run only when `api/` changed, `deploy / scripts` only when
+`deploy/` changed, `workspace` only when the pnpm workspace changed. `gate`, the only required check, needs all of them and
+fails when one failed or was cancelled; a skipped job passes.
+
+Security runs outside `ci.yml`, on every pull request, every push to `dev`,
+`stg` and `main` and every Monday:
+
+| Workflow | Checks |
+|---|---|
+| `codeql.yml` | `analyze / analyze` (Python, `api/`) and `analyze-js / analyze` (JavaScript and TypeScript) |
+| `security.yml` | `audit / pip-audit` and `audit / bandit` (`api/`); `secrets` runs gitleaks on pushes and the weekly run |
+| `security-node.yml` | `audit / pnpm-audit`: high and critical advisories of the pnpm workspace; reports, never blocks |
 
 ## Review
 

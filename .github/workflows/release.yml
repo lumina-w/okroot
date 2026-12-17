@@ -1,0 +1,82 @@
+# Releases each component that changed, on the dev -> stg -> main flow: a
+# pre-release on stg, the final version on main. A manual run is always a dry
+# run, so it can never publish. Components join the list as they are imported
+# into this repository.
+
+name: Release
+
+on:
+  push:
+    branches: [stg, main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-flow.yml@v3.1.5
+    with:
+      runner-label: ubuntu-latest
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+      product-manifest: docs/versions.json
+      components: >-
+        [
+          {"name": "api", "paths": ["api/"], "version-file": "api/pyproject.toml", "changelog": "api/CHANGELOG.md", "images": ["ghcr.io/lumina-w/okroot-api"]},
+          {"name": "web", "paths": ["web/"], "version-file": "web/package.json", "changelog": "web/CHANGELOG.md", "images": ["ghcr.io/lumina-w/okroot-web"]},
+          {"name": "ui", "paths": ["ui/"], "version-file": "ui/package.json", "changelog": "ui/CHANGELOG.md"},
+          {"name": "page", "paths": ["page/"], "version-file": "page/package.json", "changelog": "page/CHANGELOG.md"},
+          {"name": "docs", "paths": ["docs/"], "version-file": "docs/package.json", "changelog": "docs/CHANGELOG.md"}
+        ]
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+  # The version tags go on the digests the stg CD built; nothing is rebuilt.
+  images:
+    needs: release
+    if: needs.release.outputs.image-tags != '[]'
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.release.outputs.image-tags) }}
+    permissions:
+      contents: read
+      packages: write
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-image-tags.yml@v3.1.5
+    with:
+      runner-label: ubuntu-latest
+      tag: ${{ matrix.tag }}
+      images: ${{ matrix.images }}
+
+  # Each ui release carries the Storybook built from its own commit
+  # (design-system standard), as a tarball asset of the GitHub release.
+  storybook:
+    needs: release
+    if: contains(format(' {0} ', needs.release.outputs.tag), ' ui-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @okroot/ui
+      - run: pnpm --filter @okroot/ui run storybook:build
+      - name: Attach the Storybook to the ui release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAGS: ${{ needs.release.outputs.tag }}
+        run: |
+          for tag in $TAGS; do
+            case "$tag" in ui-v*) ;; *) continue ;; esac
+            tar -czf "storybook-$tag.tar.gz" -C ui storybook-static
+            gh release upload "$tag" "storybook-$tag.tar.gz"
+          done

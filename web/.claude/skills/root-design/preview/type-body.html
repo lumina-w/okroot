@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Type / Body</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 28px 32px; background: var(--cream); }
+  .row { display: grid; grid-template-columns: 110px 1fr; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .row:last-child { border-bottom: none; }
+  .meta { font-family: var(--font-body); font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .meta .sz { display: block; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.1em; margin-top: 2px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="meta">Body MD<span class="sz">14 · 400</span></div>
+    <div class="t-body-md">Producto sin TACC apto para personas celíacas. Bajo en azúcares simples.</div>
+  </div>
+  <div class="row">
+    <div class="meta">Body SM<span class="sz">13 · 400</span></div>
+    <div class="t-body-sm">Última actualización: hace 2 minutos · 4 ingredientes detectados</div>
+  </div>
+  <div class="row">
+    <div class="meta">Caption<span class="sz">12 · 500</span></div>
+    <div class="t-caption">Miércoles 12 de mayo · 14:32</div>
+  </div>
+  <div class="row">
+    <div class="meta">Micro<span class="sz">11 · 600 ▲</span></div>
+    <div class="t-micro">Sin TACC · Sin lactosa · Bajo IG</div>
+  </div>
+</body>
+</html>

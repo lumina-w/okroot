@@ -1,0 +1,30 @@
+# Components join as they are imported into this repository (web, ui, page,
+# docs), each one in the same pull request as its folder.
+packages:
+  - api
+  - web
+  - ui
+  - page
+  - docs
+
+minimumReleaseAge: 1440
+
+# lefthook's postinstall would install the git hooks on every install, CI
+# included; `pnpm run setup` installs them on purpose through setup.sh.
+allowBuilds:
+  lefthook: false
+  # esbuild's postinstall verifies its platform binary. msw's only copies the
+  # service worker when package.json sets msw.workerDirectory, which web does
+  # not, so it stays off.
+  esbuild: true
+  msw: false
+  # Astro optimizes page images at build time with sharp's native binary.
+  sharp: true
+
+# @hookform/resolvers imports `zod` without declaring it, so it resolved the
+# copy pnpm hoists into its virtual store: zod 4 from page's @astrojs/sitemap,
+# whose types break web's zod 3 schemas. As a peer it takes web's own zod.
+packageExtensions:
+  '@hookform/resolvers@3':
+    peerDependencies:
+      zod: '*'

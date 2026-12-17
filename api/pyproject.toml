@@ -1,0 +1,91 @@
+[project]
+name = "okroot-back"
+version = "0.0.0"
+description = "OKroot API (Django REST Framework)."
+requires-python = ">=3.12,<3.13"
+# Runtime dependencies, installed in the `deps` stage of Dockerfile.
+# uv.lock pins every direct and transitive version with hashes; the image
+# installs from it with `uv sync --frozen`. Change a dependency here, then run
+# `make lock` (uv in the dev image), then rebuild with `make up`.
+dependencies = [
+    "Django==5.2.20",
+    "djangorestframework==3.18.3",
+    "djangorestframework-simplejwt==5.5.1",
+    "google-auth==2.63.3",
+    "PyJWT[crypto]==2.15.1",
+    "drf-spectacular==0.30.0",
+    "drf-spectacular-sidecar==2026.10.1",
+    "django-cors-headers==4.9.0",
+    "django-environ==0.14.0",
+    "psycopg2-binary==2.9.13",
+    "Pillow==13.0.0",
+    "cloudinary==1.47.0",
+    "django-cloudinary-storage==0.3.0",
+    "anthropic==0.125.0",
+    "httpx==0.29.0",
+    "django-axes==7.1.0",
+    "stripe==15.6.2",
+    "requests==2.34.2",
+    "gunicorn==22.0.0",
+    "whitenoise==6.12.0",
+]
+
+[dependency-groups]
+# Tooling and tests, installed in the `dev` stage only.
+dev = [
+    "django-debug-toolbar==4.4.6",
+    "django-extensions==3.2.3",
+    "ruff==0.17.7",
+    "ipython==9.19.1",
+]
+
+[tool.uv]
+# Not a distributable package: uv installs the dependencies, never the project.
+package = false
+# Only the Linux images install from the lockfile.
+environments = ["sys_platform == 'linux'"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+exclude = [
+    ".git",
+    "__pycache__",
+    "*/migrations/*",
+    ".venv",
+    ".agents",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    "TID", # flake8-tidy-imports: no relative imports (path standard)
+]
+ignore = [
+    "E501",  # line too long — manejado por formatter
+    "B008",  # do not perform function calls in default arguments (Django patterns)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"*/migrations/*" = ["ALL"]
+"*/tests/*" = ["B"]
+# Django settings idioms: `from .base import *` legitimately re-exports
+# symbols (F405), and `development.py` deliberately reads `.env` before
+# importing base so env vars are available when base.py runs (E402).
+"config/settings/*.py" = ["F403", "F405", "E402"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"

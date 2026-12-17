@@ -2,7 +2,7 @@
 
 Quick reference for AI agents (Codex, Claude Code, etc.) working in this
 repo. For longer-form architectural notes, see `CLAUDE.md`. For the
-public API contract, see `docs/API.md`.
+public API contract, see `api/docs/API.md`.
 
 ## Lúmina W agent standard (mandatory)
 
@@ -18,13 +18,17 @@ this repo and win where they overlap.
 ## What this project is
 
 OKroot is a nutrition PWA backend (Django 5 + DRF + PostgreSQL) for users
-with celiac disease, diabetes, and/or lactose intolerance. This repo is
-the API only; frontend lives in `lumina-w/okroot-front`. The codebase is
+with celiac disease, diabetes, and/or lactose intolerance. This repo is the
+okroot monorepo: the API in `api/`, the web app in `web/` (imported from
+`lumina-w/okroot-front`, which has its own `web/AGENTS.md`) and the design
+system `@okroot/ui` in `ui/` and the landing page in `page/` (imported from
+`lumina-w/okroot-page`). `docs/` is reserved for the public customer docs
+site (pending, see `docs/roadmap.md`). The codebase is
 proprietary (see `LICENSE`) — not open source.
 
 ## Stack
 
-- Python 3.12, Django 5.1, Django REST Framework 3.15
+- Python 3.12, Django 5.2, Django REST Framework 3.18
 - PostgreSQL in prod; SQLite fallback in dev
 - SimpleJWT (60 min access / 7 day rotating refresh, blacklist-on-rotate)
 - google-auth for server-side Google ID-token verification
@@ -56,13 +60,20 @@ is not implemented; its placeholder tests were removed.
 
 ## Commands
 
+The monorepo commands of the engineering standard run from the root through
+pnpm (Node 24, `pnpm@11.10.0`): `pnpm run setup` once, `pnpm run help` for the
+full list, `pnpm run check` for the same lint, format and test run as CI. Every
+api script runs in the api container (`scripts/api-container.sh`), so the
+workstation still needs no Python. The `make` targets below remain and do the
+same work.
+
 ```bash
 # Setup
 make build                   # build the dev image (installs deps from uv.lock)
 make lock                    # refresh uv.lock after editing pyproject.toml
 
 # Run / migrate
-make up                      # api (runserver) + PostgreSQL on http://localhost:8002
+make up                      # api (runserver) + PostgreSQL on http://api.okroot.localhost:8002
 make migrate                 # apply migrations
 make makemigrations          # generate migrations from model changes
 make shell                   # shell_plus from django-extensions
@@ -123,16 +134,16 @@ migrations — investigate drift.
 
 ## Files NOT to touch without an explicit instruction
 
-- `apps/*/migrations/*.py` already committed — never edit. Generate a
+- `api/apps/*/migrations/*.py` already committed: never edit. Generate a
   new migration if you need a schema change.
-- `config/settings/production.py` — production hardening lives here. Do
+- `api/config/settings/production.py`: production hardening lives here. Do
   not lower SSL/HSTS settings, drop `SECURE_PROXY_SSL_HEADER`, or relax
   CORS without explicit ask.
-- `docker-compose.prod.yml`, `Dockerfile`, and `nginx/nginx.prod.conf`
+- `deploy/docker-compose.prod.yml`, `api/Dockerfile`, and `deploy/nginx/nginx.prod.conf`
   are the authoritative staging and production deployment files. Images are
   built in CI; the VPS only pulls immutable GHCR digests. Host Nginx terminates
   TLS and proxies the isolated Compose projects on loopback ports.
-- `docs/DEPLOYMENT.md` is the staging and production setup, verification,
+- `deploy/DEPLOYMENT.md` is the staging and production setup, verification,
   rollback, and maintenance runbook.
 - `CLAUDE.md` and `AGENTS.md` themselves — only update when the user
   asks for a doc pass or when architectural state genuinely changes.

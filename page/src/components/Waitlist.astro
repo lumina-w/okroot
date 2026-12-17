@@ -1,0 +1,327 @@
+---
+import { EARLY_ACCESS_SPOTS } from "@/lib/consts";
+function secureUrl(value: string | undefined, path?: string, originOnly = false): string {
+  try { const url = new URL(value || ""); return url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash && (!path || url.pathname === path) && (!originOnly || url.origin === value) ? url.href : ""; } catch { return ""; }
+}
+const leadEndpoint = process.env.VERCEL_ENV === "production" ? secureUrl(import.meta.env.PUBLIC_LEAD_API_URL, "/api/public/v1/leads/") : "";
+const leadOrigin = process.env.VERCEL_ENV === "production" ? secureUrl(import.meta.env.PUBLIC_LEAD_SITE_ORIGIN, undefined, true).replace(/\/$/, "") : "";
+const turnstileKey = process.env.VERCEL_ENV === "production" ? import.meta.env.PUBLIC_TURNSTILE_SITE_KEY : "";
+const turnstileScript = process.env.VERCEL_ENV === "production" ? secureUrl(import.meta.env.PUBLIC_TURNSTILE_SCRIPT_URL) : "";
+---
+
+<section id="lista-de-espera" class="px-5 py-12 sm:px-6 lg:py-20">
+  <div class="reveal mx-auto w-full max-w-[1200px]" data-waitlist data-endpoint={leadEndpoint} data-origin={leadOrigin}>
+    <div
+      class="overflow-hidden rounded-[32px] border p-8 sm:p-12"
+      style="background:var(--root-violet-soft);border-color:var(--root-violet-mist)"
+    >
+      {/* Success state — hidden until the submit resolves */}
+      <div data-wl-success hidden class="py-8 text-center">
+        <div
+          class="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-3xl text-white"
+          style="background:var(--root-violet)"
+          aria-hidden
+        >
+          ✓
+        </div>
+        <h2
+          class="mt-6 font-display font-extrabold leading-tight tracking-[-0.035em]"
+          style="font-size:clamp(1.75rem, 3.5vw, 2.5rem);color:var(--root-ink)"
+        >
+          Ya estás dentro.
+        </h2>
+        <p class="mt-3 text-[17px] leading-relaxed" style="color:var(--root-mute)">
+          Te avisamos cuando abra acceso.
+        </p>
+      </div>
+
+      {/* Form state */}
+      <div data-wl-form-wrap>
+        <div class="text-center">
+          <h2
+            class="font-display font-extrabold leading-[1.05] tracking-[-0.04em]"
+            style="font-size:clamp(2rem, 4.5vw, 3.25rem);color:var(--root-ink)"
+          >
+            Quiero acceso <span style="font-style:italic;color:var(--root-violet-deep)">anticipado</span>
+          </h2>
+          <p
+            class="mx-auto mt-4 max-w-[460px] text-[17px] leading-relaxed"
+            style="color:var(--root-mute)"
+          >
+            Entra a la lista de espera. Te escribimos cuando abramos los primeros cupos.
+          </p>
+
+          {
+            EARLY_ACCESS_SPOTS > 0 && (
+              <div
+                class="mx-auto mt-5 inline-flex items-center gap-2 rounded-full px-4 py-2 text-[13.5px] font-semibold"
+                style="background:#fff;color:var(--root-purple);border:1px solid var(--root-violet-mist)"
+              >
+                <span class="relative flex h-2 w-2">
+                  <span
+                    class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style="background:var(--root-violet)"
+                  />
+                  <span
+                    class="relative inline-flex h-2 w-2 rounded-full"
+                    style="background:var(--root-violet)"
+                  />
+                </span>
+                Solo quedan {EARLY_ACCESS_SPOTS} cupos de acceso anticipado
+              </div>
+            )
+          }
+
+        </div>
+
+        <form data-wl-form class="mx-auto mt-9 max-w-[460px]" novalidate>
+          {/* Name */}
+          <label for="wl-name" class="block text-sm font-semibold" style="color:var(--root-ink)">
+            Nombre <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+          </label>
+          <input
+            id="wl-name"
+            name="name"
+            type="text"
+            required
+            autocomplete="name"
+            placeholder="Tu nombre"
+            aria-describedby="wl-error"
+            class="mt-2 w-full rounded-2xl px-4 py-3.5 text-[15px] outline-none transition-colors focus:border-[var(--root-violet)]"
+            style="background:#fff;border:2px solid var(--root-line-strong);color:var(--root-ink)"
+          />
+
+          {/* Email */}
+          <label for="wl-email" class="mt-6 block text-sm font-semibold" style="color:var(--root-ink)">
+            Correo <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+          </label>
+          <input
+            id="wl-email"
+            name="email"
+            type="email"
+            required
+            autocomplete="email"
+            placeholder="tu@correo.com"
+            aria-describedby="wl-error"
+            class="mt-2 w-full rounded-2xl px-4 py-3.5 text-[15px] outline-none transition-colors focus:border-[var(--root-violet)]"
+            style="background:#fff;border:2px solid var(--root-line-strong);color:var(--root-ink)"
+          />
+
+          <label for="wl-message" class="mt-6 block text-sm font-semibold" style="color:var(--root-ink)">
+            Mensaje (opcional)
+          </label>
+          <textarea
+            id="wl-message"
+            name="message"
+            rows="3"
+            maxlength="5000"
+            class="mt-2 w-full rounded-2xl px-4 py-3.5 text-[15px] outline-none transition-colors focus:border-[var(--root-violet)]"
+            style="background:#fff;border:2px solid var(--root-line-strong);color:var(--root-ink)"
+          ></textarea>
+
+          {/* Honeypot anti-spam: off-screen for people, bots fill it */}
+          <div class="wl-hp" aria-hidden="true">
+            <label for="wl-website">No llenar este campo</label>
+            <input
+              id="wl-website"
+              name="website"
+              type="text"
+              tabindex="-1"
+              autocomplete="off"
+            />
+          </div>
+
+          {/* Consent (required) */}
+          <label
+            for="wl-consent"
+            class="mt-6 flex cursor-pointer items-start gap-3 text-[14px] leading-relaxed"
+            style="color:var(--root-ink-2)"
+          >
+            <input
+              id="wl-consent"
+              name="consent"
+              type="checkbox"
+              required
+              aria-describedby="wl-error"
+              class="mt-0.5 h-4 w-4 shrink-0 accent-[var(--root-violet)]"
+            />
+            <span>
+              Autorizo el tratamiento de mis datos personales conforme a la{" "}
+              <a
+                href="/privacidad/"
+                target="_blank"
+                rel="noopener"
+                class="font-semibold underline"
+                style="color:var(--root-violet-deep)"
+                >Política de privacidad<span class="sr-only">
+                  (abre en una pestaña nueva)</span
+                ></a
+              >.{" "}
+              <span aria-hidden="true" style="color:var(--root-danger)">*</span>
+            </span>
+          </label>
+
+          {/* Submit */}
+          {turnstileKey && leadEndpoint && leadOrigin && turnstileScript && (
+            <>
+              <div class="cf-turnstile" data-sitekey={turnstileKey} data-action="lead"></div>
+              <script is:inline src={turnstileScript} async defer></script>
+            </>
+          )}
+          <button type="submit" data-wl-submit class="btn btn-primary btn-lg mt-7 w-full" disabled={!turnstileKey || !leadEndpoint || !leadOrigin || !turnstileScript}>
+            Quiero comer sin adivinar
+          </button>
+          {!turnstileKey || !leadEndpoint || !leadOrigin || !turnstileScript ? <p role="status">El formulario no está disponible en este entorno.</p> : null}
+
+          <p
+            id="wl-error"
+            data-wl-error
+            hidden
+            role="alert"
+            class="mt-3 text-center text-[13px]"
+            style="color:var(--root-danger)"
+          >
+            Algo falló. Intenta de nuevo en un momento.
+          </p>
+
+          <p
+            class="mt-4 text-center text-[12.5px] leading-relaxed"
+            style="color:var(--root-faint)"
+          >
+            Sin spam. Sin tarjeta. Solo te escribimos cuando hay algo que vale.
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The API validates the challenge and persists the lead before responding.
+  // Re-inicializa en la carga inicial y tras cada navegación SPA.
+  document.addEventListener("astro:page-load", () => {
+  const root = document.querySelector<HTMLElement>("[data-waitlist]");
+  if (root) {
+    const form = root.querySelector<HTMLFormElement>("[data-wl-form]")!;
+    const submit = root.querySelector<HTMLButtonElement>("[data-wl-submit]")!;
+    const errEl = root.querySelector<HTMLElement>("[data-wl-error]")!;
+    const formWrap = root.querySelector<HTMLElement>("[data-wl-form-wrap]")!;
+    const success = root.querySelector<HTMLElement>("[data-wl-success]")!;
+    const endpoint = root.dataset.endpoint;
+    const allowedOrigin = root.dataset.origin;
+
+    async function joinWaitlist(payload: Record<string, unknown>) {
+      if (!endpoint || window.location.origin !== allowedOrigin) throw new Error("unavailable");
+      const target = new URL(endpoint);
+      if (target.protocol !== "https:" || target.pathname !== "/api/public/v1/leads/") throw new Error("unavailable");
+      const res = await fetch(target, {
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("submission failed");
+    }
+
+    const input = form.elements.namedItem("email") as HTMLInputElement;
+    const nameInput = form.elements.namedItem("name") as HTMLInputElement;
+    const consentInput = form.elements.namedItem("consent") as HTMLInputElement;
+    const honeypot = form.elements.namedItem("website") as HTMLInputElement;
+    const messageInput = form.elements.namedItem("message") as HTMLTextAreaElement;
+
+    function showError(msg: string, field?: HTMLInputElement) {
+      errEl.textContent = msg;
+      errEl.hidden = false;
+      field?.setAttribute("aria-invalid", "true");
+    }
+    function clearError() {
+      errEl.hidden = true;
+      input.removeAttribute("aria-invalid");
+      nameInput.removeAttribute("aria-invalid");
+      consentInput.removeAttribute("aria-invalid");
+    }
+    input.addEventListener("input", clearError);
+    nameInput.addEventListener("input", clearError);
+    consentInput.addEventListener("change", clearError);
+
+    let loading = false;
+    let submissionId = "";
+    let fingerprint = "";
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (loading) return;
+
+      const name = nameInput.value.trim();
+      const email = input.value.trim();
+
+      // All fields required. `novalidate` disables the native bubble, so we
+      // surface each error in the live region instead.
+      if (!name) {
+        showError("Escribe tu nombre para continuar.", nameInput);
+        nameInput.focus();
+        return;
+      }
+      if (!email || !input.checkValidity()) {
+        showError("Escribe un correo válido para continuar.", input);
+        input.focus();
+        return;
+      }
+      if (!consentInput.checked) {
+        showError(
+          "Autoriza el tratamiento de datos para continuar.",
+          consentInput,
+        );
+        consentInput.focus();
+        return;
+      }
+      clearError();
+
+      loading = true;
+      submit.disabled = true;
+      submit.textContent = "Enviando…";
+
+      try {
+        const token = new FormData(form).get("cf-turnstile-response");
+        if (!token || honeypot.value) throw new Error("unavailable");
+        const payload = {
+          name,
+          email,
+          message: messageInput.value.trim(),
+          consent: true,
+          source: window.location.pathname,
+          locale: "es",
+        };
+        const nextFingerprint = JSON.stringify(payload);
+        if (nextFingerprint !== fingerprint) {
+          fingerprint = nextFingerprint;
+          submissionId = crypto.randomUUID();
+        }
+        await joinWaitlist({ ...payload, submission_id: submissionId, bot_token: token });
+        formWrap.hidden = true;
+        success.hidden = false;
+        // Move focus into the success panel so AT users learn it worked.
+        success.setAttribute("tabindex", "-1");
+        success.focus();
+      } catch {
+        (window as typeof window & { turnstile?: { reset: () => void } }).turnstile?.reset();
+        showError("Algo falló. Intenta de nuevo en un momento.");
+        submit.disabled = false;
+        submit.textContent = "Quiero comer sin adivinar";
+        loading = false;
+      }
+    });
+  }
+  });
+</script>
+
+<style>
+  /* Honeypot: off-screen, not display:none, so bots that fill every field
+     still see it while people and assistive tech never reach it. */
+  .wl-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+</style>

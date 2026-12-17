@@ -1,0 +1,406 @@
+/*
+ * Tailwind v4 mapping of the okroot-ui tokens. `inline` keeps every utility pointing at the
+ * runtime custom property. Consumers import it after "tailwindcss"; it pulls in ./tokens.css
+ * (the custom properties) and ./typography.css (the .okroot-text--* classes). Fonts are a
+ * separate import: ./fonts.css.
+ */
+@import "./tokens.css"; /* allow-parent-path: consumers resolve @import from this file */
+@import "./typography.css"; /* allow-parent-path: consumers resolve @import from this file */
+
+@theme inline {
+  /* Only the token colors exist: no Tailwind default palette, no hard-coded hues. */
+  --color-*: initial;
+  --color-canvas: var(--okroot-color-bg-canvas);
+  --color-surface: var(--okroot-color-bg-surface);
+  --color-subtle: var(--okroot-color-bg-subtle);
+  --color-inverse: var(--okroot-color-bg-inverse);
+  --color-fg: var(--okroot-color-text-primary);
+  --color-fg-soft: var(--okroot-color-text-soft);
+  --color-fg-muted: var(--okroot-color-text-muted);
+  --color-fg-subtle: var(--okroot-color-text-subtle);
+  --color-fg-inverse: var(--okroot-color-text-inverse);
+  --color-on-action: var(--okroot-color-text-on-action);
+  --color-on-accent: var(--okroot-color-text-on-accent);
+  --color-border: var(--okroot-color-border-default);
+  --color-border-strong: var(--okroot-color-border-strong);
+  --color-border-accent: var(--okroot-color-border-accent);
+  --color-action: var(--okroot-color-action-primary);
+  --color-action-hover: var(--okroot-color-action-primary-hover);
+  --color-accent: var(--okroot-color-accent);
+  --color-accent-emphasis: var(--okroot-color-accent-emphasis);
+  --color-accent-subtle: var(--okroot-color-accent-subtle);
+  --color-accent-muted: var(--okroot-color-accent-muted);
+  --color-focus: var(--okroot-color-focus-ring);
+  --color-success: var(--okroot-color-status-success);
+  --color-success-subtle: var(--okroot-color-status-success-subtle);
+  --color-warning: var(--okroot-color-status-warning);
+  --color-warning-fill: var(--okroot-color-status-warning-fill);
+  --color-warning-subtle: var(--okroot-color-status-warning-subtle);
+  --color-danger: var(--okroot-color-status-danger);
+  --color-danger-subtle: var(--okroot-color-status-danger-subtle);
+
+  --font-display: var(--okroot-font-family-display);
+  --font-body: var(--okroot-font-family-body);
+
+  --text-display-xl: var(--okroot-font-display-xl-size);
+  --text-display-xl--line-height: var(--okroot-font-display-xl-line-height);
+  --text-display-xl--letter-spacing: var(--okroot-font-display-xl-letter-spacing);
+  --text-display-lg: var(--okroot-font-display-lg-size);
+  --text-display-lg--line-height: var(--okroot-font-display-lg-line-height);
+  --text-display-lg--letter-spacing: var(--okroot-font-display-lg-letter-spacing);
+  --text-display-md: var(--okroot-font-display-md-size);
+  --text-display-md--line-height: var(--okroot-font-display-md-line-height);
+  --text-display-md--letter-spacing: var(--okroot-font-display-md-letter-spacing);
+  --text-display-sm: var(--okroot-font-display-sm-size);
+  --text-display-sm--line-height: var(--okroot-font-display-sm-line-height);
+  --text-display-sm--letter-spacing: var(--okroot-font-display-sm-letter-spacing);
+  --text-heading-lg: var(--okroot-font-heading-lg-size);
+  --text-heading-lg--letter-spacing: var(--okroot-font-heading-lg-letter-spacing);
+  --text-heading-md: var(--okroot-font-heading-md-size);
+  --text-heading-md--letter-spacing: var(--okroot-font-heading-md-letter-spacing);
+  --text-heading-sm: var(--okroot-font-heading-sm-size);
+  --text-heading-sm--line-height: var(--okroot-font-heading-sm-line-height);
+  --text-heading-sm--font-weight: var(--okroot-font-heading-sm-weight);
+  --text-body-lg: var(--okroot-font-body-lg-size);
+  --text-body-lg--line-height: var(--okroot-font-body-lg-line-height);
+  --text-body-md: var(--okroot-font-body-md-size);
+  --text-body-md--line-height: var(--okroot-font-body-md-line-height);
+  --text-body-sm: var(--okroot-font-body-sm-size);
+  --text-body-sm--line-height: var(--okroot-font-body-sm-line-height);
+  --text-label-md: var(--okroot-font-label-md-size);
+  --text-label-sm: var(--okroot-font-label-sm-size);
+  --text-caption: var(--okroot-font-caption-size);
+  --text-caption--line-height: var(--okroot-font-caption-line-height);
+  --text-caption--font-weight: var(--okroot-font-caption-weight);
+  --text-eyebrow: var(--okroot-font-eyebrow-size);
+  --text-eyebrow--line-height: var(--okroot-font-eyebrow-line-height);
+  --text-eyebrow--letter-spacing: var(--okroot-font-eyebrow-letter-spacing);
+
+  --radius-*: initial;
+  --radius: var(--okroot-radius-sm);
+  --radius-sm: var(--okroot-radius-sm);
+  --radius-md: var(--okroot-radius-md);
+  --radius-lg: var(--okroot-radius-lg);
+  --radius-control: var(--okroot-radius-control);
+  --radius-surface: var(--okroot-radius-surface);
+  --radius-full: var(--okroot-radius-full);
+
+  --shadow-raised: var(--okroot-shadow-raised);
+  --shadow-overlay: var(--okroot-shadow-overlay);
+  --shadow-action: var(--okroot-shadow-action);
+  --shadow-featured: var(--okroot-shadow-featured);
+  --shadow-navigation: var(--okroot-shadow-navigation);
+
+  --ease-standard: var(--okroot-easing-standard);
+
+  --animate-verdict-in: verdict-in var(--okroot-duration-slow) var(--okroot-easing-standard) both;
+  --animate-sheet-in: sheet-in var(--okroot-duration-sheet) var(--okroot-easing-standard) both;
+  --animate-sheet-out: sheet-out var(--okroot-duration-fast) var(--okroot-easing-exit) both;
+  --animate-fade-in: fade-in var(--okroot-duration-fast) var(--okroot-easing-enter) both;
+  --animate-slide-up: slide-up var(--okroot-duration-moderate) var(--okroot-easing-standard) both;
+  --animate-scan-line: scan-line 1.8s var(--okroot-easing-standard) infinite;
+  --animate-spin: spin 0.8s linear infinite;
+  --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+/* ── Keyframes ─────────────────────────────────────────────── */
+/* Height of the global Pro banner (0 when hidden), drives top offsets. */
+:root {
+  --pro-banner-h: 0px;
+  color-scheme: light;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes verdict-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes scan-line {
+  0% {
+    top: 8%;
+  }
+  50% {
+    top: 86%;
+  }
+  100% {
+    top: 8%;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ── Reduced motion ────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Base ──────────────────────────────────────────────────── */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background:
+      radial-gradient(
+          120% 520px at 0% 0%,
+          var(--okroot-color-accent-muted) 0%,
+          var(--okroot-color-bg-canvas) 55%,
+          var(--okroot-color-bg-canvas) 100%
+        )
+        no-repeat,
+      var(--okroot-color-bg-canvas);
+    color: var(--okroot-color-text-primary);
+    font-family: var(--okroot-font-family-body);
+    font-size: var(--okroot-font-body-sm-size);
+    line-height: var(--okroot-font-body-sm-line-height);
+    font-feature-settings: "ss01", "cv01";
+    margin: 0;
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--okroot-font-family-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--okroot-color-text-primary);
+    margin: 0;
+  }
+
+  a {
+    color: var(--okroot-color-action-primary);
+    text-decoration: none;
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  img,
+  svg {
+    display: block;
+  }
+
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+/* ── Scrollbar, slim, deep-violet thumb (OKroot brand) ──────── */
+@layer base {
+  /* Firefox */
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--okroot-color-action-primary) transparent;
+    /* Reserve the scrollbar gutter at all times so the centered layout
+       never shifts width when content grows past one viewport. */
+    scrollbar-gutter: stable;
+  }
+
+  /* WebKit / Chromium, track matches the app background; the 2px
+     cream border + background-clip makes the deep thumb read as a slim
+     ~4px pill. */
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--okroot-color-action-primary);
+    border-radius: 9999px;
+    border: 2px solid var(--okroot-color-bg-canvas);
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--okroot-color-action-primary-hover);
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-corner {
+    background: var(--okroot-color-bg-canvas);
+  }
+}
+
+/* ── Utilities ─────────────────────────────────────────────── */
+@layer utilities {
+  /* Pro-banner offsets, push fixed/sticky chrome below the global banner. */
+  .banner-pt {
+    padding-top: var(--pro-banner-h);
+  }
+  .banner-top {
+    top: var(--pro-banner-h);
+  }
+
+  /* Design system v2 gradients (the only ones allowed) */
+  .bg-gradient-canvas {
+    background:
+      radial-gradient(
+          120% 520px at 0% 0%,
+          var(--okroot-color-accent-muted) 0%,
+          var(--okroot-color-bg-canvas) 55%,
+          var(--okroot-color-bg-canvas) 100%
+        )
+        no-repeat,
+      var(--okroot-color-bg-canvas);
+  }
+  .bg-gradient-featured {
+    background: linear-gradient(
+      155deg,
+      var(--okroot-color-action-primary) 0%,
+      var(--okroot-color-accent) 100%
+    );
+  }
+  .text-gradient-action {
+    background: linear-gradient(
+      135deg,
+      var(--okroot-color-action-primary),
+      var(--okroot-color-accent)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Button press */
+  .press\:scale-down:active {
+    transform: scale(0.98);
+  }
+
+  /* Global OKroot typewriter loader */
+  @keyframes okroot-write-letter {
+    0% {
+      opacity: 0;
+      transform: translateY(3px) scale(0.9);
+    }
+    14%,
+    80% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    94%,
+    100% {
+      opacity: 0;
+      transform: translateY(-1px) scale(0.96);
+    }
+  }
+  @keyframes okroot-write-cursor {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+  .okroot-write-letter {
+    opacity: 0;
+    animation: okroot-write-letter 1.05s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .okroot-write-cursor {
+    animation: okroot-write-cursor 0.55s steps(1, end) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .okroot-write-letter {
+      animation: none;
+      opacity: 1;
+      transform: none;
+    }
+    .okroot-write-cursor {
+      display: none;
+    }
+  }
+
+  /* Screen shell */
+  .screen {
+    min-height: 100dvh;
+    background:
+      radial-gradient(
+          120% 520px at 0% 0%,
+          var(--okroot-color-accent-muted) 0%,
+          var(--okroot-color-bg-canvas) 55%,
+          var(--okroot-color-bg-canvas) 100%
+        )
+        no-repeat,
+      var(--okroot-color-bg-canvas) !important;
+  }
+}

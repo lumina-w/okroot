@@ -1,0 +1,7 @@
+# Same tag as the nginx service of deploy/docker-compose.prod.yml, so local
+# runs test the nginx that ships. Built with the repository root as context.
+FROM nginx:1.31-alpine
+
+COPY deploy/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+
+EXPOSE 80 443

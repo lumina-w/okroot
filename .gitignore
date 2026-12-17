@@ -48,3 +48,16 @@ cookies.txt
 .idea/
 .vscode/
 *.swp
+
+# Workspace (pnpm, Turborepo) and local data
+node_modules/
+.turbo/
+.backups/
+.openapi.check.yaml
+.agents/worktrees/
+storybook-static/
+test-results/
+playwright-report/
+
+# Astro type cache (page, docs)
+.astro/

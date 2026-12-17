@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Colors / Brand</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .sw { border-radius: var(--r-2xl); overflow: hidden; border: var(--border-hairline); display: flex; flex-direction: column; }
+  .chip { height: 86px; }
+  .meta { padding: 10px 12px 12px; background: #fff; display: flex; flex-direction: column; gap: 1px; }
+  .name { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--text); }
+  .hex { font-family: var(--font-body); font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .role { font-family: var(--font-body); font-weight: 500; font-size: 10px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="sw">
+      <div class="chip" style="background: var(--deep);"></div>
+      <div class="meta"><span class="name">Deep</span><span class="hex">#2A1650</span><span class="role">Headers · primary · logo</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--violet);"></div>
+      <div class="meta"><span class="name">Violet</span><span class="hex">#7B4FD8</span><span class="role">Single vivid accent · links · focus</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--cream); border-bottom: 0.5px solid var(--border);"></div>
+      <div class="meta"><span class="name">Cream</span><span class="hex">#FAF8F4</span><span class="role">App base · every screen</span></div>
+    </div>
+  </div>
+</body>
+</html>

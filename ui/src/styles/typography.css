@@ -1,0 +1,104 @@
+/* Generated from src/tokens/tokens.json by scripts/generate-tokens.mjs. Do not edit by hand. */
+@layer components {
+  .okroot-text--display-xl {
+    font-family: var(--okroot-font-display-xl-family);
+    font-weight: var(--okroot-font-display-xl-weight);
+    font-size: var(--okroot-font-display-xl-size);
+    line-height: var(--okroot-font-display-xl-line-height);
+    letter-spacing: var(--okroot-font-display-xl-letter-spacing);
+    text-transform: var(--okroot-font-display-xl-text-transform);
+  }
+  .okroot-text--display-lg {
+    font-family: var(--okroot-font-display-lg-family);
+    font-weight: var(--okroot-font-display-lg-weight);
+    font-size: var(--okroot-font-display-lg-size);
+    line-height: var(--okroot-font-display-lg-line-height);
+    letter-spacing: var(--okroot-font-display-lg-letter-spacing);
+    text-transform: var(--okroot-font-display-lg-text-transform);
+  }
+  .okroot-text--display-md {
+    font-family: var(--okroot-font-display-md-family);
+    font-weight: var(--okroot-font-display-md-weight);
+    font-size: var(--okroot-font-display-md-size);
+    line-height: var(--okroot-font-display-md-line-height);
+    letter-spacing: var(--okroot-font-display-md-letter-spacing);
+    text-transform: var(--okroot-font-display-md-text-transform);
+  }
+  .okroot-text--display-sm {
+    font-family: var(--okroot-font-display-sm-family);
+    font-weight: var(--okroot-font-display-sm-weight);
+    font-size: var(--okroot-font-display-sm-size);
+    line-height: var(--okroot-font-display-sm-line-height);
+    letter-spacing: var(--okroot-font-display-sm-letter-spacing);
+    text-transform: var(--okroot-font-display-sm-text-transform);
+  }
+  .okroot-text--heading-lg {
+    font-family: var(--okroot-font-heading-lg-family);
+    font-weight: var(--okroot-font-heading-lg-weight);
+    font-size: var(--okroot-font-heading-lg-size);
+    letter-spacing: var(--okroot-font-heading-lg-letter-spacing);
+    text-transform: var(--okroot-font-heading-lg-text-transform);
+  }
+  .okroot-text--heading-md {
+    font-family: var(--okroot-font-heading-md-family);
+    font-weight: var(--okroot-font-heading-md-weight);
+    font-size: var(--okroot-font-heading-md-size);
+    letter-spacing: var(--okroot-font-heading-md-letter-spacing);
+    text-transform: var(--okroot-font-heading-md-text-transform);
+  }
+  .okroot-text--heading-sm {
+    font-family: var(--okroot-font-heading-sm-family);
+    font-weight: var(--okroot-font-heading-sm-weight);
+    font-size: var(--okroot-font-heading-sm-size);
+    line-height: var(--okroot-font-heading-sm-line-height);
+    text-transform: var(--okroot-font-heading-sm-text-transform);
+  }
+  .okroot-text--body-lg {
+    font-family: var(--okroot-font-body-lg-family);
+    font-weight: var(--okroot-font-body-lg-weight);
+    font-size: var(--okroot-font-body-lg-size);
+    line-height: var(--okroot-font-body-lg-line-height);
+    text-transform: var(--okroot-font-body-lg-text-transform);
+  }
+  .okroot-text--body-md {
+    font-family: var(--okroot-font-body-md-family);
+    font-weight: var(--okroot-font-body-md-weight);
+    font-size: var(--okroot-font-body-md-size);
+    line-height: var(--okroot-font-body-md-line-height);
+    text-transform: var(--okroot-font-body-md-text-transform);
+  }
+  .okroot-text--body-sm {
+    font-family: var(--okroot-font-body-sm-family);
+    font-weight: var(--okroot-font-body-sm-weight);
+    font-size: var(--okroot-font-body-sm-size);
+    line-height: var(--okroot-font-body-sm-line-height);
+    text-transform: var(--okroot-font-body-sm-text-transform);
+  }
+  .okroot-text--label-md {
+    font-family: var(--okroot-font-label-md-family);
+    font-weight: var(--okroot-font-label-md-weight);
+    font-size: var(--okroot-font-label-md-size);
+    text-transform: var(--okroot-font-label-md-text-transform);
+  }
+  .okroot-text--label-sm {
+    font-family: var(--okroot-font-label-sm-family);
+    font-weight: var(--okroot-font-label-sm-weight);
+    font-size: var(--okroot-font-label-sm-size);
+    text-transform: var(--okroot-font-label-sm-text-transform);
+  }
+  .okroot-text--caption {
+    font-family: var(--okroot-font-caption-family);
+    font-weight: var(--okroot-font-caption-weight);
+    font-size: var(--okroot-font-caption-size);
+    line-height: var(--okroot-font-caption-line-height);
+    text-transform: var(--okroot-font-caption-text-transform);
+  }
+  .okroot-text--eyebrow {
+    font-family: var(--okroot-font-eyebrow-family);
+    font-weight: var(--okroot-font-eyebrow-weight);
+    font-size: var(--okroot-font-eyebrow-size);
+    line-height: var(--okroot-font-eyebrow-line-height);
+    letter-spacing: var(--okroot-font-eyebrow-letter-spacing);
+    text-transform: var(--okroot-font-eyebrow-text-transform);
+  }
+}

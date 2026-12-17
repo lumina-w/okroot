@@ -1,0 +1,64 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.pnp.*
+# This repo uses pnpm — keep other package managers' lockfiles out.
+package-lock.json
+yarn.lock
+
+# Build output
+dist/
+dist-ssr/
+build/
+.vite/
+*.local
+
+# Environment
+.env
+.env.local
+.env.*.local
+.env.native
+!.env.example
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+*.log
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# TypeScript
+*.tsbuildinfo
+
+# Compiled config artifacts (emitted by `tsc -b` from tsconfig.node) — source is *.ts
+vite.config.js
+vite.config.d.ts
+tailwind.config.js
+tailwind.config.d.ts
+postcss.config.d.ts
+
+# Cache
+.cache/
+.eslintcache
+.parcel-cache/
+.turbo/
+
+
+# Misc
+*.pem
+.history/

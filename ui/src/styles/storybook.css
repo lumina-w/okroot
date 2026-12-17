@@ -1,0 +1,4 @@
+/* Storybook only: Tailwind plus the ui theme, as an app would load them. */
+@import "tailwindcss";
+@import "@okroot/ui/theme.css";
+@import "@okroot/ui/fonts.css";

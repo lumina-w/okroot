@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Progress bar</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .row { display: grid; grid-template-columns: 120px 1fr 60px; align-items: center; gap: 14px; padding: 7px 0; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .track { height: 8px; background: var(--lavender); border-radius: 9999px; overflow: hidden; }
+  .fill  { height: 100%; border-radius: 9999px; }
+  .pct { font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--deep); text-align: right; font-feature-settings: "tnum"; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="lbl">Normal</div>
+    <div class="track"><div class="fill" style="width: 45%; background: var(--violet);"></div></div>
+    <div class="pct">45%</div>
+  </div>
+  <div class="row">
+    <div class="lbl">Approaching</div>
+    <div class="track"><div class="fill" style="width: 92%; background: var(--honey);"></div></div>
+    <div class="pct">92%</div>
+  </div>
+  <div class="row">
+    <div class="lbl">Exceeded</div>
+    <div class="track"><div class="fill" style="width: 100%; background: #F87171;"></div></div>
+    <div class="pct">112%</div>
+  </div>
+  <div class="row">
+    <div class="lbl">Onboarding</div>
+    <div class="track"><div class="fill" style="width: 66%; background: var(--violet);"></div></div>
+    <div class="pct">2 / 3</div>
+  </div>
+</body>
+</html>

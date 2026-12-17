@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Inputs</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .stack { display: flex; flex-direction: column; gap: 14px; max-width: 360px; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+  .input {
+    width: 100%; padding: 12px 16px; border-radius: 12px; background: #fff;
+    border: 0.5px solid var(--border); font-family: var(--font-body); font-size: 14px;
+    color: var(--text); transition: border 150ms, box-shadow 150ms;
+  }
+  .input::placeholder { color: var(--muted); }
+  .input.focused {
+    border-color: var(--violet);
+    box-shadow: 0 0 0 2px rgba(123,79,216,0.30);
+  }
+</style>
+</head>
+<body>
+  <div class="stack">
+    <div>
+      <div class="lbl">Email</div>
+      <input class="input" placeholder="tu@email.com" value="ana@hola.ar" />
+    </div>
+    <div>
+      <div class="lbl">Contraseña</div>
+      <input class="input focused" type="password" value="••••••••" />
+    </div>
+  </div>
+</body>
+</html>

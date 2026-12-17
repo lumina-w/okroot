@@ -1,9 +1,9 @@
 # Every target runs in Docker (container dependencies standard): nothing is
 # installed on the workstation. The api service is the `dev` stage of
-# Dockerfile; see compose.yml. Copy .env.example to .env.local first.
+# api/Dockerfile; see compose.yml. Copy .env.example to .env.local first.
 .PHONY: up down build lock run migrate makemigrations shell superuser test lint format lint-fix
 
-export PYTHON_VERSION := $(shell cat .python-version)
+export PYTHON_VERSION := $(shell cat api/.python-version)
 # --project-name wins over COMPOSE_PROJECT_NAME, which .env.example sets for
 # the VPS stacks (okroot-production) and .env.local inherits.
 COMPOSE := docker compose --project-name okroot-api --env-file .env.local

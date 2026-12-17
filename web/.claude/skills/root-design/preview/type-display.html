@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Type / Display</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 28px 32px; background: var(--cream); }
+  .row { display: grid; grid-template-columns: 110px 1fr; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+  .row:last-child { border-bottom: none; }
+  .meta { font-family: var(--font-body); font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .meta .sz { display: block; font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0.1em; margin-top: 2px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <div class="meta">Display XL<span class="sz">32 · 700</span></div>
+    <div class="t-display-xl">Comé limpio.</div>
+  </div>
+  <div class="row">
+    <div class="meta">Display LG<span class="sz">26 · 600</span></div>
+    <div class="t-display-lg">Mi diario</div>
+  </div>
+  <div class="row">
+    <div class="meta">Display MD<span class="sz">20 · 600</span></div>
+    <div class="t-display-md">Galletas de arroz integral</div>
+  </div>
+  <div class="row">
+    <div class="meta">Display SM<span class="sz">16 · 600</span></div>
+    <div class="t-display-sm">Fotografiar etiqueta</div>
+  </div>
+</body>
+</html>

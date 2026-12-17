@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Colors / Text & border</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .sw { border-radius: var(--r-2xl); overflow: hidden; border: var(--border-hairline); display: flex; flex-direction: column; }
+  .chip { height: 80px; display: grid; place-items: center; font-family: var(--font-body); font-weight: 600; font-size: 18px; }
+  .meta { padding: 10px 12px 12px; background: #fff; display: flex; flex-direction: column; gap: 1px; }
+  .name { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--text); }
+  .hex { font-family: var(--font-body); font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .role { font-family: var(--font-body); font-weight: 500; font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .border-demo { height: 80px; background: #fff; display: grid; place-items: center; padding: 12px; }
+  .border-demo .inner { width: 100%; height: 100%; border: 0.5px solid var(--border); border-radius: 12px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="sw">
+      <div class="chip" style="background: var(--text); color: var(--cream);">Aa</div>
+      <div class="meta"><span class="name">Text</span><span class="hex">#1A1228</span><span class="role">Primary text</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--muted); color: var(--cream);">Aa</div>
+      <div class="meta"><span class="name">Muted</span><span class="hex">#7A6E8A</span><span class="role">Secondary text · labels · icons</span></div>
+    </div>
+    <div class="sw">
+      <div class="border-demo"><div class="inner"></div></div>
+      <div class="meta"><span class="name">Border</span><span class="hex">#DDD6E8 · 0.5px</span><span class="role">Cards · inputs · dividers</span></div>
+    </div>
+  </div>
+</body>
+</html>

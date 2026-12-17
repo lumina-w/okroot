@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+    <!-- PWA & theme -->
+    <meta name="theme-color" content="#FAF8F5" />
+    <meta name="theme-color" content="#581C87" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%images/logo.png" />
+
+    <!-- Apple PWA -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="OKroot" />
+
+    <!-- Windows -->
+    <meta name="msapplication-TileColor" content="#581C87" />
+    <meta name="msapplication-tap-highlight" content="no" />
+
+    <!-- SEO -->
+    <title>OKroot · Come sano. Vive libre.</title>
+    <meta name="description" content="Nutrición personalizada para celíacas, diabéticas e intolerantes a la lactosa. Escanea etiquetas, lleva tu diario y descubre recetas seguras." />
+    <meta name="author" content="Lúmina W" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://app.okroot.co/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type"        content="website" />
+    <meta property="og:site_name"   content="OKroot · Lúmina W" />
+    <meta property="og:title"       content="OKroot · Nutrición personalizada" />
+    <meta property="og:description" content="Nutrición personalizada para celíacas, diabéticas e intolerantes a la lactosa. Escanea etiquetas, lleva tu diario y descubre recetas seguras." />
+    <meta property="og:url"         content="https://app.okroot.co/" />
+    <meta property="og:image"       content="https://app.okroot.co/images/logo.png" />
+    <meta property="og:locale"      content="es_CO" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card"        content="summary" />
+    <meta name="twitter:title"       content="OKroot · Nutrición personalizada" />
+    <meta name="twitter:description" content="Nutrición personalizada para celíacas, diabéticas e intolerantes a la lactosa." />
+    <meta name="twitter:image"       content="https://app.okroot.co/images/logo.png" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MobileApplication",
+      "name": "OKroot",
+      "operatingSystem": "Web",
+      "applicationCategory": "HealthApplication",
+      "description": "Nutrición personalizada para celíacas, diabéticas e intolerantes a la lactosa. Escanea etiquetas, lleva tu diario y descubre recetas seguras.",
+      "url": "https://app.okroot.co/",
+      "publisher": {
+        "@type": "Organization",
+        "name": "Lúmina W",
+        "url": "https://wavival.dev"
+      }
+    }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

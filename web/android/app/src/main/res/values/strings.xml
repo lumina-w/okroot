@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OKroot</string>
+    <string name="title_activity_main">OKroot</string>
+    <string name="package_name">co.okroot.app</string>
+    <string name="custom_url_scheme">co.okroot.app</string>
+</resources>

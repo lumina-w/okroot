@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Bottom navigation</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); display: flex; flex-direction: column; align-items: center; }
+  .frame {
+    width: 360px; background: #fff; border: 0.5px solid var(--border); border-radius: 20px;
+    padding: 12px 16px 14px; display: grid; grid-template-columns: repeat(3, 1fr);
+  }
+  .tab {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0;
+    font-family: var(--font-body); font-weight: 500; font-size: 10px; letter-spacing: 0.04em;
+    color: var(--muted); position: relative;
+  }
+  .tab.active { color: var(--violet); }
+  .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--violet); position: absolute; bottom: -2px; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+  <div class="lbl">Bottom Nav · 3 tabs · active = Scanner</div>
+  <div class="frame">
+    <div class="tab active">
+      <svg viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+      Scanner
+      <div class="dot"></div>
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      Diario
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 24 24"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>
+      Recetas
+    </div>
+  </div>
+</body>
+</html>

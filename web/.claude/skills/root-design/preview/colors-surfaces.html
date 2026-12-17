@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Colors / Surfaces</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .sw { border-radius: var(--r-2xl); overflow: hidden; border: var(--border-hairline); display: flex; flex-direction: column; }
+  .chip { height: 76px; }
+  .meta { padding: 9px 11px 11px; background: #fff; display: flex; flex-direction: column; gap: 1px; }
+  .name { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--text); }
+  .hex { font-family: var(--font-body); font-weight: 500; font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
+  .role { font-family: var(--font-body); font-weight: 500; font-size: 10px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="sw">
+      <div class="chip" style="background: var(--lavender);"></div>
+      <div class="meta"><span class="name">Lavender</span><span class="hex">#EDE8F8</span><span class="role">OK cards · icon bgs · condition tags</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--stone);"></div>
+      <div class="meta"><span class="name">Stone</span><span class="hex">#F5EDE4</span><span class="role">Caution surfaces</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--mist);"></div>
+      <div class="meta"><span class="name">Mist</span><span class="hex">#F3EFF9</span><span class="role">Hover · alt fills</span></div>
+    </div>
+    <div class="sw">
+      <div class="chip" style="background: var(--honey);"></div>
+      <div class="meta"><span class="name">Honey</span><span class="hex">#B8863A</span><span class="role">Warm accent · Caution</span></div>
+    </div>
+  </div>
+</body>
+</html>

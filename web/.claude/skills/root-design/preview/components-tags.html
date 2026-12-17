@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Tags & pills</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 22px 28px; background: var(--cream); }
+  .group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .group:last-child { margin-bottom: 0; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font-family: var(--font-body); font-weight: 500; font-size: 12px; padding: 4px 10px; border-radius: 9999px; }
+  .cond     { background: var(--lavender); color: var(--violet); }
+  .warn     { background: var(--stone);    color: var(--honey); }
+  .ok       { background: #ECFDF5; color: #047857; }
+  .caution  { background: var(--stone);    color: var(--honey); }
+  .no       { background: #FEF2F2; color: #B91C1C; }
+  .deep-bg  { background: rgba(123,79,216,0.20); color: rgba(250,248,244,0.85); }
+  .dark { display: inline-flex; padding: 8px; background: var(--deep); border-radius: 12px; gap: 6px; }
+</style>
+</head>
+<body>
+  <div class="group">
+    <div class="lbl">Condition · warning</div>
+    <div class="row">
+      <span class="pill cond">Sin TACC</span>
+      <span class="pill cond">Sin lactosa</span>
+      <span class="pill cond">Alto en proteína</span>
+      <span class="pill warn">Sin azúcar</span>
+      <span class="pill warn">Bajo IG</span>
+    </div>
+  </div>
+  <div class="group">
+    <div class="lbl">Verdict</div>
+    <div class="row">
+      <span class="pill ok">✓ Podés comerlo</span>
+      <span class="pill caution">⚠ Tener cuidado</span>
+      <span class="pill no">✕ No recomendado</span>
+    </div>
+  </div>
+  <div class="group">
+    <div class="lbl">On Deep (profile header)</div>
+    <div class="row"><div class="dark">
+      <span class="pill deep-bg">Celíaca</span>
+      <span class="pill deep-bg">Diabética T2</span>
+    </div></div>
+  </div>
+</body>
+</html>

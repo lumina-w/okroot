@@ -1,0 +1,192 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": [
+    "APP_ENV",
+    "CI"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/*.test.*",
+        "!**/*.stories.*",
+        "!tests/**",
+        "!e2e/**"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
+    },
+    "dev": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "lint:fix": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "typecheck": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "format": {
+      "cache": false
+    },
+    "format:check": {
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "test:unit": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": []
+    },
+    "test:integration": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "test:e2e": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false
+    },
+    "test:watch": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "persistent": true
+    },
+    "test:coverage": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "coverage/**"
+      ]
+    },
+    "storybook:build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "storybook-static/**"
+      ]
+    },
+    "clean": {
+      "cache": false
+    },
+    "api#lint": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "outputs": []
+    },
+    "api#format:check": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml"
+      ],
+      "outputs": []
+    },
+    "api#typecheck": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "outputs": []
+    },
+    "api#test": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock",
+        "**/fixtures/**",
+        "**/templates/**",
+        "$TURBO_ROOT$/compose.yml"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "DJANGO_*"
+      ],
+      "outputs": []
+    },
+    "api#test:unit": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock",
+        "**/fixtures/**",
+        "**/templates/**",
+        "$TURBO_ROOT$/compose.yml"
+      ],
+      "passThroughEnv": [
+        "DJANGO_*"
+      ],
+      "outputs": []
+    },
+    "api#test:integration": {
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "DJANGO_*"
+      ],
+      "cache": false
+    },
+    "api#test:coverage": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock",
+        "**/fixtures/**",
+        "**/templates/**"
+      ],
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "DJANGO_*"
+      ],
+      "outputs": [
+        "coverage.xml",
+        "htmlcov/**"
+      ]
+    },
+    "api#build": {
+      "inputs": [
+        "**/*.py",
+        "pyproject.toml",
+        "uv.lock"
+      ],
+      "outputs": []
+    }
+  }
+}

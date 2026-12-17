@@ -1,9 +1,9 @@
-# okroot-back in `local` and `dev` (container dependencies and environment
+# okroot's api in `local` and `dev` (container dependencies and environment
 # standards, engineering-standards). Start it with `make up`, which passes
-# PYTHON_VERSION from .python-version and runs
+# PYTHON_VERSION from api/.python-version and runs
 # `docker compose --env-file .env.local up --build`.
 #
-# The api service runs the `dev` stage of Dockerfile: the source is
+# The api service runs the `dev` stage of api/Dockerfile: api/ is
 # bind-mounted for live reload and the virtualenv stays in /opt/venv inside
 # the image, so a pyproject.toml or uv.lock change needs a rebuild
 # (`make up` rebuilds). The database matches production (PostgreSQL 16).
@@ -14,16 +14,17 @@ services:
   api:
     build:
       context: .
+      dockerfile: api/Dockerfile
       target: dev
       args:
-        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from .python-version (make up does it)}
+        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from api/.python-version (make up does it)}
     command: python manage.py runserver 0.0.0.0:8002
     env_file: .env.local
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
       DATABASE_URL: postgres://okroot:okroot@db:5432/okroot
     volumes:
-      - .:/app
+      - ./api:/app
     ports:
       - "127.0.0.1:8002:8002"
     depends_on:
@@ -39,7 +40,7 @@ services:
       - product
 
   db:
-    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
     environment:
       POSTGRES_DB: okroot
       POSTGRES_USER: okroot

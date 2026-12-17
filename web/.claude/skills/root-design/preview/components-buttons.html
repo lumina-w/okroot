@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Buttons</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 28px 28px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; align-items: start; }
+  .cell { display: flex; flex-direction: column; gap: 6px; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .btn { font-family: var(--font-body); font-weight: 600; font-size: 14px; letter-spacing: 0.02em; padding: 14px 24px; border-radius: 12px; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 200ms var(--ease-out), background 150ms; }
+  .btn.primary { background: var(--deep); color: var(--cream); }
+  .btn.accent  { background: var(--violet); color: #fff; }
+  .btn.ghost   { background: #fff; color: var(--deep); border: 1.5px solid rgba(42,22,80,0.20); }
+  .btn.destr   { background: #DC2626; color: #fff; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="cell"><span class="lbl">Primary</span><button class="btn primary">Ingresar</button></div>
+    <div class="cell"><span class="lbl">Accent</span><button class="btn accent">Empezar a usar Root →</button></div>
+    <div class="cell"><span class="lbl">Ghost</span><button class="btn ghost">Crear cuenta gratis</button></div>
+    <div class="cell"><span class="lbl">Destructive</span><button class="btn destr">Eliminar registro</button></div>
+  </div>
+</body>
+</html>

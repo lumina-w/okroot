@@ -1,0 +1,34 @@
+# OKRoot
+
+> OKRoot (marca de Root) es una app de nutrición personalizada para personas con celiaquía, diabetes tipo 2 e intolerancia a la lactosa, o las tres a la vez. Fotografías la etiqueta de un producto y en segundos sabes si puedes comerlo, según tu perfil de restricciones. Contenido y producto en español, pensados para Colombia.
+
+OKRoot es una herramienta de apoyo para decidir, no un sustituto del criterio médico ni del reemplazo de revisar la etiqueta ante una duda seria. Funciona sin conexión y tu perfil de salud vive en tu dispositivo. Hecha por Valentina Ramírez (celíaca, diabética e intolerante a la lactosa) en el estudio Lúmina W.
+
+## Páginas principales
+
+- [Inicio](https://okroot.co/): qué es OKRoot, cómo funciona el escaneo de etiquetas y para quién es.
+- [Sobre nosotros](https://okroot.co/sobre-mi/): la fundadora Valentina Ramírez y el estudio Lúmina W.
+- [Preguntas frecuentes](https://okroot.co/preguntas/): cómo se instala, confiabilidad del análisis, datos de salud, precios y early access.
+- [Recetas](https://okroot.co/recetas/): recetas verificadas sin gluten, aptas según condición (celiaquía, diabetes, lactosa).
+- [Contacto](https://okroot.co/contacto/): cómo escribirnos.
+
+## Producto
+
+- App web que se instala desde el navegador, sin App Store ni Play Store.
+- Escaneo de etiquetas (30 al mes en el plan gratuito, ilimitado en Pro) e identificación de ingredientes y trazas según tu perfil.
+- Un solo perfil cubre tus tres condiciones a la vez.
+- Funciona sin conexión; el diario y el perfil se sincronizan al recuperar señal.
+- Hoy afinada para celiaquía, diabetes tipo 2 e intolerancia a la lactosa, en etiquetas en español del mercado colombiano.
+- [Entrar a la app](https://app.okroot.co): acceso a la app en vivo.
+
+## Acceso y precios
+
+- Early access gratuito para la lista de espera hasta el 30 de julio de 2026; después es de pago con precio preferente para quienes entren ahora.
+- Plan mensual: 59.900 COP (~15 USD). Plan anual: 449.000 COP (~112 USD, ahorro ~38%).
+
+## Legal
+
+- [Privacidad](https://okroot.co/privacidad/)
+- [Términos](https://okroot.co/terminos/)
+- [Cookies](https://okroot.co/cookies/)
+- [Habeas Data](https://okroot.co/habeas-data/)

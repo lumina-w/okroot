@@ -1,0 +1,47 @@
+{
+  "name": "docs",
+  "version": "1.0.0-rc.0",
+  "private": true,
+  "type": "module",
+  "description": "OKroot public customer docs (docs.okroot.co), built with Astro from @okroot/ui",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview --host 127.0.0.1 --port 4403",
+    "lint": "astro check",
+    "typecheck": "astro check",
+    "lint:fix": "echo 'docs lint:fix: not applicable (astro check has no fixer)'",
+    "format": "echo 'docs format: not applicable yet'",
+    "format:check": "echo 'docs format:check: not applicable yet'",
+    "test": "echo 'docs test: not applicable (static site; astro check, the build and test:a11y validate it)'",
+    "test:unit": "echo 'docs test:unit: not applicable'",
+    "test:coverage": "echo 'docs test:coverage: not applicable'",
+    "test:integration": "echo 'docs test:integration: not applicable'",
+    "test:e2e": "echo 'docs test:e2e: not applicable (see test:a11y)'",
+    "test:a11y": "playwright test",
+    "storybook:build": "echo 'docs storybook:build: not applicable'",
+    "types": "echo 'docs types: not applicable'",
+    "clean": "rm -rf dist .astro test-results playwright-report"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@astrojs/react": "7.1.10",
+    "@astrojs/sitemap": "3.7.7",
+    "@okroot/ui": "workspace:^",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.1.6",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

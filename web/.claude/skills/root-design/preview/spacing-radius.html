@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Radius</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 28px 32px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .demo { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .shape { width: 96px; height: 80px; background: #fff; border: 0.5px solid var(--border); }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 11px; color: var(--text); letter-spacing: 0.06em; text-transform: uppercase; }
+  .val { font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--deep); }
+  .role { font-family: var(--font-body); font-size: 10px; color: var(--muted); font-weight: 500; text-align: center; max-width: 110px; }
+  .pill { width: 96px; height: 36px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="demo">
+      <div class="shape" style="border-radius: 8px;"></div>
+      <div class="lbl">r-lg</div><div class="val">8 px</div>
+      <div class="role">Icon tiles · small chips</div>
+    </div>
+    <div class="demo">
+      <div class="shape" style="border-radius: 12px;"></div>
+      <div class="lbl">r-xl</div><div class="val">12 px</div>
+      <div class="role">Inputs · buttons · tags</div>
+    </div>
+    <div class="demo">
+      <div class="shape" style="border-radius: 16px;"></div>
+      <div class="lbl">r-2xl</div><div class="val">16 px</div>
+      <div class="role">Cards · panels · upload zones</div>
+    </div>
+    <div class="demo">
+      <div class="shape pill" style="border-radius: 9999px;"></div>
+      <div class="lbl">r-full</div><div class="val">50%</div>
+      <div class="role">Pills · badges · avatars</div>
+    </div>
+  </div>
+</body>
+</html>

@@ -24,22 +24,22 @@ jobs:
       docs_repo: okroot-docs
       toolchain: python
       python_version: "3.12"
-      # uv.lock is the only lockfile (container dependencies standard): export
+      # api/uv.lock is the only lockfile (container dependencies standard): export
       # it with hashes and install that, every group included.
-      python_cache_path: uv.lock
-      install_command: pip install uv==0.13.13 && uv export --frozen --all-groups --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/uv-requirements.txt" && pip install --require-hashes --no-deps -r "$RUNNER_TEMP/uv-requirements.txt"
+      python_cache_path: api/uv.lock
+      install_command: pip install uv==0.13.13 && uv export --frozen --project api --all-groups --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/uv-requirements.txt" && pip install --require-hashes --no-deps -r "$RUNNER_TEMP/uv-requirements.txt"
       env_vars: |
         DJANGO_SETTINGS_MODULE=config.settings.development
         DATABASE_URL=sqlite:////tmp/okroot-agent.sqlite3
       # The Makefile targets run in docker compose with .env.local, which this
       # runner does not have; these are the commands they wrap.
       verify_commands: |
-        ruff check .
-        ruff format . --check
-        python manage.py test apps/
-        python manage.py makemigrations --check --dry-run
+        ruff check api
+        ruff format api --check
+        python api/manage.py test api/apps/
+        python api/manage.py makemigrations --check --dry-run
       extra_allowed_tools: |
-        Bash(ruff format .)
-        Bash(ruff check . --fix)
-        Bash(python manage.py test:*)
-        Bash(python manage.py makemigrations:*)
+        Bash(ruff format api)
+        Bash(ruff check api --fix)
+        Bash(python api/manage.py test:*)
+        Bash(python api/manage.py makemigrations:*)

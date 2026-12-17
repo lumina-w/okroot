@@ -1,11 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>lumina-w/engineering-standards//configs/renovate/default.json#v1.15.8"],
+  "extends": ["github>lumina-w/engineering-standards//configs/renovate/default.json#v3.1.5"],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Python base image digest. Its tag comes from the PYTHON_VERSION build argument (.python-version), which Renovate cannot read here, so the tag below must follow .python-version; the image build fails when they differ",
-      "managerFilePatterns": ["/^Dockerfile$/"],
+      "description": "Python base image digest. Its tag comes from the PYTHON_VERSION build argument (api/.python-version), which Renovate cannot read here, so the tag below must follow api/.python-version; the image build fails when they differ",
+      "managerFilePatterns": ["/^api/Dockerfile$/"],
       "matchStrings": ["FROM python:\\$\\{PYTHON_VERSION\\}-slim@(?<currentDigest>sha256:[a-f0-9]{64})"],
       "depNameTemplate": "python",
       "currentValueTemplate": "3.12-slim",

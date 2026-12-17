@@ -1,0 +1,33 @@
+# BuildKit reads this file instead of a root .dockerignore for
+# `docker build --file api/Dockerfile .`. The api image needs only api/:
+# everything else is excluded, then api/ is let back in without its local
+# state, env files and credentials (container dependencies standard).
+
+*
+!api/
+
+api/.venv
+api/venv
+api/**/__pycache__
+api/**/*.pyc
+api/**/*.pyo
+api/.pytest_cache
+api/.ruff_cache
+api/.mypy_cache
+api/htmlcov
+api/coverage.xml
+api/.coverage
+api/.coverage.*
+api/node_modules
+api/media
+api/staticfiles
+api/logs
+api/**/*.sqlite3
+
+api/**/.env
+api/**/.env.*
+!api/**/.env.example
+api/**/*.pem
+api/**/*.key
+api/**/*credentials*.json
+api/**/*service-account*.json

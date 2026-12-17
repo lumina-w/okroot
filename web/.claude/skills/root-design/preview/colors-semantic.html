@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Colors / Semantic states</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 24px 28px; background: var(--cream); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { border-radius: var(--r-2xl); overflow: hidden; border: var(--border-hairline); background: #fff; display: flex; flex-direction: column; }
+  .bar { height: 4px; }
+  .body { padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 12px; }
+  .row { display: flex; gap: 10px; font-family: var(--font-body); font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
+  .row b { font-weight: 600; color: var(--text); font-feature-settings: "tnum"; }
+  .strip { display: flex; gap: 6px; align-items: center; }
+  .strip .sw { width: 18px; height: 18px; border-radius: 4px; border: 0.5px solid rgba(0,0,0,0.05); }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card">
+      <div class="bar" style="background: #10B981;"></div>
+      <div class="body">
+        <div class="head"><span class="dot" style="background: #059669;"></span><span class="lbl" style="color: #047857;">✓ Podés comerlo</span></div>
+        <div class="strip"><div class="sw" style="background: #059669;"></div><div class="sw" style="background: #ECFDF5;"></div><div class="sw" style="background: #047857;"></div></div>
+        <div class="row"><span><b>#059669</b> main</span><span><b>#ECFDF5</b> bg</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="bar" style="background: var(--honey);"></div>
+      <div class="body">
+        <div class="head"><span class="dot" style="background: var(--honey);"></span><span class="lbl" style="color: var(--honey);">⚠ Tener cuidado</span></div>
+        <div class="strip"><div class="sw" style="background: var(--honey);"></div><div class="sw" style="background: var(--stone);"></div><div class="sw" style="background: var(--honey);"></div></div>
+        <div class="row"><span><b>#B8863A</b> main</span><span><b>#F5EDE4</b> bg</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="bar" style="background: #DC2626;"></div>
+      <div class="body">
+        <div class="head"><span class="dot" style="background: #DC2626;"></span><span class="lbl" style="color: #B91C1C;">✕ No recomendado</span></div>
+        <div class="strip"><div class="sw" style="background: #DC2626;"></div><div class="sw" style="background: #FEF2F2;"></div><div class="sw" style="background: #B91C1C;"></div></div>
+        <div class="row"><span><b>#DC2626</b> main</span><span><b>#FEF2F2</b> bg</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

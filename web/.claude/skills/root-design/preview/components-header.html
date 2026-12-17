@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Header (Deep)</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 20px 28px; background: var(--cream); display: flex; justify-content: center; }
+  .header {
+    width: 100%; max-width: 380px; background: var(--deep); color: var(--cream);
+    padding: 22px 24px 22px; border-radius: 16px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .eyebrow { font-family: var(--font-body); font-weight: 600; font-size: 10px; color: rgba(250,248,244,0.60); letter-spacing: 0.18em; text-transform: uppercase; }
+  .title { font-family: var(--font-display); font-weight: 600; font-size: 24px; color: var(--cream); letter-spacing: -0.01em; line-height: 1.15; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; background: rgba(123,79,216,0.30);
+    display: grid; place-items: center; font-family: var(--font-display); font-weight: 600;
+    font-size: 13px; color: rgba(250,248,244,0.85); letter-spacing: 0.02em;
+  }
+  .badges { display: flex; gap: 6px; margin-top: 6px; }
+  .badge {
+    font-family: var(--font-body); font-weight: 500; font-size: 11px;
+    background: rgba(123,79,216,0.22); color: rgba(250,248,244,0.85);
+    padding: 3px 9px; border-radius: 9999px;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="top">
+      <div>
+        <div class="eyebrow">Hola, Ana</div>
+        <div class="title">Mi diario</div>
+      </div>
+      <div class="avatar">AN</div>
+    </div>
+    <div class="badges"><span class="badge">Celíaca</span><span class="badge">Diabética T2</span></div>
+  </div>
+</body>
+</html>

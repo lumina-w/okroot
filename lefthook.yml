@@ -1,0 +1,16 @@
+# Components join as they are imported (each JavaScript component runs its
+# own pinned Prettier). api runs ruff in its container, so the workstation
+# needs no Python. Paths in {staged_files} are relative to each job's root.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format api
+      root: api/
+      glob: '*.py'
+      run: bash ../scripts/api-container.sh --write -- ruff format --force-exclude {staged_files}  # allow-parent-path: the job runs from api/, scripts/ is its sibling
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}

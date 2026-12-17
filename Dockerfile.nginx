@@ -1,7 +1,0 @@
-# Same tag as the nginx service of docker-compose.prod.yml, so CI and local
-# runs test the nginx that ships.
-FROM nginx:1.31-alpine
-
-COPY nginx/nginx.prod.conf /etc/nginx/nginx.conf
-
-EXPOSE 80 443

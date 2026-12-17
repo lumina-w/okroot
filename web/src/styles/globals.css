@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@okroot/ui/theme.css";
+@import "@okroot/ui/fonts.css";
+
+/* Tailwind scans the design system package for the classes it uses. */
+@source "../../../ui/src"; /* allow-parent-path: Tailwind @source only takes a path relative to this file */
+

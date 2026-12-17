@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Verdict card</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 22px 28px; background: var(--cream); display: flex; justify-content: center; }
+  .card {
+    width: 100%; max-width: 380px; background: #fff; border: 0.5px solid var(--border);
+    border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(42,22,80,0.10);
+  }
+  .bar { height: 4px; background: #10B981; }
+  .top {
+    padding: 12px 16px; background: #ECFDF5; display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #059669; }
+  .lbl { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: #047857; letter-spacing: 0.04em; }
+  .body { padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .name { font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--text); line-height: 1.2; }
+  .desc { font-family: var(--font-body); font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { font-family: var(--font-body); font-weight: 500; font-size: 11px; padding: 3px 9px; border-radius: 9999px; background: var(--lavender); color: var(--violet); }
+  .macros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .m { background: var(--cream); border-radius: 10px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .m .v { font-family: var(--font-display); font-weight: 600; font-size: 15px; color: var(--deep); }
+  .m .l { font-family: var(--font-body); font-weight: 600; font-size: 9px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="bar"></div>
+    <div class="top"><span class="dot"></span><span class="lbl">✓ Podés comerlo</span></div>
+    <div class="body">
+      <div class="name">Galletas de arroz integral</div>
+      <div class="desc">Apto para tu perfil. Bajo IG y sin trazas de gluten declaradas.</div>
+      <div class="pills"><span class="pill">Sin TACC</span><span class="pill">Sin lactosa</span><span class="pill">Bajo IG</span></div>
+      <div class="macros">
+        <div class="m"><span class="v">120</span><span class="l">Kcal</span></div>
+        <div class="m"><span class="v">3 g</span><span class="l">Prot</span></div>
+        <div class="m"><span class="v">22 g</span><span class="l">Carbs</span></div>
+        <div class="m"><span class="v">2 g</span><span class="l">Grasa</span></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

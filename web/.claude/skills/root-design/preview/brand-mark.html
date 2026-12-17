@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Root — Brand mark</title>
+<link rel="stylesheet" href="../colors_and_type.css" />
+<style>
+  body { margin: 0; padding: 28px 32px; background: var(--cream); display: flex; align-items: center; gap: 28px; min-height: 200px; }
+  .mark {
+    width: 72px; height: 72px;
+    background: var(--deep);
+    border-radius: 18px;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+  }
+  .mark svg { width: 38px; height: 38px; stroke: var(--cream); stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .wordmark {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 56px;
+    color: var(--deep);
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+  .tag {
+    margin-top: 8px;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 15px;
+    color: rgba(122, 110, 138, 0.85);
+    letter-spacing: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 0; }
+</style>
+</head>
+<body>
+  <div class="mark" aria-label="Root logo mark">
+    <!-- Lucide Sprout icon, hand-inlined for the static logo -->
+    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M7 20h10" />
+      <path d="M10 20c5.5-2.5.8-6.4 3-10" />
+      <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" />
+      <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
+    </svg>
+  </div>
+  <div class="col">
+    <div class="wordmark">Root</div>
+    <div class="tag">Comé limpio. Vivé libre.</div>
+  </div>
+</body>
+</html>

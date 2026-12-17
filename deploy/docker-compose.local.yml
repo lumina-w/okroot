@@ -1,0 +1,89 @@
+# docker-compose.local.yml — Root API stack, run locally against the same
+# images used in prod/stg (runtime stage of api/Dockerfile + deploy/Dockerfile.nginx
+# + nginx). Run it from the repository root:
+# `docker compose -f deploy/docker-compose.local.yml up --build`.
+#
+# This is for validating the production Docker image and the nginx layer
+# on a dev machine, not for day-to-day work: that is `make up` (compose.yml,
+# the dev stage plus PostgreSQL).
+#
+# The web service still runs config.settings.production (baked into
+# the runtime stage of api/Dockerfile), so SECURE_SSL_REDIRECT must be forced to False here:
+# nginx.local.conf serves plain HTTP with no TLS, and production.py
+# defaults SECURE_SSL_REDIRECT to True, which redirects every request to
+# https and loops forever behind a proxy that never sends "https" (see
+# the comment in deploy/nginx/nginx.local.conf). ALLOWED_HOSTS admits the
+# registry hostname (api.okroot.localhost) plus `localhost` for the in-container
+# healthcheck. Nginx publishes the api port (8002), so stop `make up` first.
+
+networks:
+  okroot-local:
+    driver: bridge
+
+volumes:
+  postgres_data_local:
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: okroot-db-local
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: okroot_local
+      POSTGRES_USER: okroot
+      POSTGRES_PASSWORD: okroot
+    volumes:
+      - postgres_data_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - okroot-local
+
+  web:
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+      target: runtime
+      args:
+        # Run with PYTHON_VERSION=$(cat api/.python-version) exported.
+        PYTHON_VERSION: ${PYTHON_VERSION:?set PYTHON_VERSION from api/.python-version}
+    container_name: okroot-web-local
+    restart: unless-stopped
+    env_file:
+      - ../.env  # allow-parent-path: compose resolves env_file from this file
+    environment:
+      # Overrides that make config.settings.production usable behind
+      # nginx.local.conf's plain-HTTP proxy (see the file header).
+      SECURE_SSL_REDIRECT: "False"
+      ALLOWED_HOSTS: "api.okroot.localhost,localhost,web"
+      DATABASE_URL: "postgres://okroot:okroot@db:5432/okroot_local"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8000/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - okroot-local
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.nginx
+    container_name: okroot-nginx-local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8002:80"
+    volumes:
+      - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+    networks:
+      - okroot-local

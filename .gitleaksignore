@@ -1,0 +1,7 @@
+# Test fixtures in the imported okroot-front history (literal passwords and an
+# idempotency key typed into tests), not secrets. Fingerprints use the rewritten
+# commit SHAs and web/ paths of the import.
+ef100ec17b236753fbb938a479544436df353728:web/src/features/auth/components/DeleteAccountSection.test.tsx:generic-api-key:73
+ef100ec17b236753fbb938a479544436df353728:web/src/features/auth/components/DeleteAccountSection.test.tsx:generic-api-key:81
+58fac105ac58004bf8a192ea7494faad449edee9:web/src/shared/api/shoppingListApi.test.ts:generic-api-key:59
+9adad7c5dd0700001a093ff1ccd358661e12ceb7:web/src/features/auth/accountSecurity.test.tsx:generic-api-key:139

@@ -1,3 +1,13 @@
+# CI of the okroot monorepo. `changes` decides which components a PR touches;
+# each component job runs only when its folder (or a root file) changed.
+# Branch protection requires only `gate`, so a skipped component never blocks
+# a merge and a failed or cancelled one always does.
+#
+# Container dependencies standard: nothing installs on the runner. The api
+# checks run in the `dev` stage of api/Dockerfile, built from the shared
+# BuildKit cache (scope ci-dev), so only a lockfile change reinstalls
+# dependencies.
+
 name: CI
 
 on:
@@ -8,85 +18,136 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  # Container dependencies standard: nothing installs on the runner. Every
-  # check runs in the `dev` stage of Dockerfile, built from the shared BuildKit
-  # cache (scope ci-dev), so only a lockfile change reinstalls dependencies.
-  lint:
-    name: Lint (ruff)
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.filter.outputs.api == 'true' || steps.filter.outputs.root == 'true' }}
+      deploy: ${{ steps.filter.outputs.deploy == 'true' || steps.filter.outputs.root == 'true' }}
+      workspace: ${{ steps.filter.outputs.workspace == 'true' || steps.filter.outputs.root == 'true' }}
+      web: ${{ steps.filter.outputs.web == 'true' || steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
+      ui: ${{ steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
+      page: ${{ steps.filter.outputs.page == 'true' || steps.filter.outputs.root == 'true' }}
+      # docs renders @okroot/ui components, so a ui change re-verifies docs too.
+      docs: ${{ steps.filter.outputs.docs == 'true' || steps.filter.outputs.ui == 'true' || steps.filter.outputs.root == 'true' }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'api/**'
+              - '.trivyignore'
+            deploy:
+              - 'deploy/**'
+            web:
+              - 'web/**'
+            # web builds @okroot/ui from source, so a ui change re-verifies web too
+            # (see the web output above).
+            ui:
+              - 'ui/**'
+            page:
+              - 'page/**'
+            docs:
+              - 'docs/**'
+            workspace:
+              - '**/package.json'
+              - 'lefthook.yml'
+              - 'scripts/**'
+              - '.nvmrc'
+            root:
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+              - '.commitlintrc.json'
+              - '.github/workflows/ci.yml'
+
+  api-lint:
+    name: api / lint
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
-          tags: okroot-back-dev:${{ github.sha }}
+          tags: okroot-api-dev:${{ github.sha }}
           cache-from: type=gha,scope=ci-dev
           cache-to: type=gha,mode=max,scope=ci-dev
       - name: Run in the dev image
         run: |
           docker run --rm \
-            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            -v "$GITHUB_WORKSPACE/api:/workspace" -w /workspace \
+            --entrypoint bash "okroot-api-dev:${{ github.sha }}" -euo pipefail -c '
             ruff check .
             ruff format . --check
-            bash ops/tests/backup-pg.test.sh
           '
 
-  migrations:
-    name: Check migrations
+  api-migrations:
+    name: api / migrations
+    needs: [changes, api-lint]
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: lint
     env:
       DJANGO_SETTINGS_MODULE: config.settings.development
       SECRET_KEY: ci-secret-key-not-for-production
       DATABASE_URL: sqlite:///db-ci.sqlite3
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
-          tags: okroot-back-dev:${{ github.sha }}
+          tags: okroot-api-dev:${{ github.sha }}
           cache-from: type=gha,scope=ci-dev
           cache-to: type=gha,mode=max,scope=ci-dev
       - name: Run in the dev image
         run: |
           docker run --rm -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
-            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            -v "$GITHUB_WORKSPACE/api:/workspace" -w /workspace \
+            --entrypoint bash "okroot-api-dev:${{ github.sha }}" -euo pipefail -c '
             python manage.py makemigrations --check --dry-run
           '
 
-  test:
-    name: Tests
+  api-test:
+    name: api / tests
+    needs: [changes, api-lint]
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: lint
-    # Same PostgreSQL major version as production (docker-compose.prod.yml).
+    # Same PostgreSQL major version as production (deploy/docker-compose.prod.yml).
     services:
       postgres:
-        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        image: postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
         env:
           POSTGRES_DB: okroot
           POSTGRES_USER: okroot
@@ -103,54 +164,212 @@ jobs:
       SECRET_KEY: ci-secret-key-not-for-production
       DATABASE_URL: postgres://okroot:okroot@localhost:5432/okroot
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
       - name: Build the dev image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: dev
           load: true
           push: false
-          tags: okroot-back-dev:${{ github.sha }}
+          tags: okroot-api-dev:${{ github.sha }}
           cache-from: type=gha,scope=ci-dev
           cache-to: type=gha,mode=max,scope=ci-dev
       - name: Run in the dev image
         run: |
           docker run --rm --network host -e DJANGO_SETTINGS_MODULE -e SECRET_KEY -e DATABASE_URL \
-            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            --entrypoint bash "okroot-back-dev:${{ github.sha }}" -euo pipefail -c '
+            -v "$GITHUB_WORKSPACE/api:/workspace" -w /workspace \
+            --entrypoint bash "okroot-api-dev:${{ github.sha }}" -euo pipefail -c '
             python manage.py test apps/ --verbosity=2
           '
 
-  docker-build:
-    name: Build production image
+  api-image:
+    name: api / production image
+    needs: [changes, api-migrations, api-test]
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [migrations, test]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@v4
       - name: Read the Python version
-        run: echo "PYTHON_VERSION=$(cat .python-version)" >> "$GITHUB_ENV"
-      - uses: docker/build-push-action@v6
+        run: echo "PYTHON_VERSION=$(cat api/.python-version)" >> "$GITHUB_ENV"
+      - uses: docker/build-push-action@v7
         with:
           context: .
+          file: api/Dockerfile
           build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           target: runtime
           push: false
-          tags: okroot-back:ci
-          cache-from: type=gha,scope=cd-runtime
-          cache-to: type=gha,mode=max,scope=cd-runtime
+          tags: okroot-api:ci
+          cache-from: type=gha,scope=cd-api-runtime
+          cache-to: type=gha,mode=max,scope=cd-api-runtime
+
+  # web keeps okroot-front's gates (lint, typecheck, tests, build) on the
+  # runner with the workspace lockfile, then builds the nginx image from the
+  # repository root like CD does.
+  web-verify:
+    name: web / verify
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter "web..."
+      - run: pnpm --filter web run lint
+      - run: pnpm --filter web run typecheck
+      - run: pnpm --filter web run test
+      - run: pnpm --filter web run build
+        env:
+          VITE_API_BASE_URL: https://app.okroot.co/api
+
+  ui-verify:
+    name: ui / verify
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @okroot/ui
+      - run: pnpm --filter @okroot/ui run tokens:check
+      - run: pnpm --filter @okroot/ui run brand:check
+      - run: pnpm --filter @okroot/ui run lint
+      - run: pnpm --filter @okroot/ui run typecheck
+      - run: pnpm --filter @okroot/ui run test
+      - run: pnpm --filter @okroot/ui run storybook:build
+      - run: pnpm --filter @okroot/ui exec playwright install --with-deps chromium
+      - run: pnpm --filter @okroot/ui run test:a11y
+
+  page-verify:
+    name: page / verify
+    needs: changes
+    if: needs.changes.outputs.page == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter page
+      # astro check is both the lint and the typecheck of page.
+      - run: pnpm --filter page run lint
+      - run: pnpm --filter page run build
+
+  docs-verify:
+    name: docs / verify
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter docs...
+      # astro check is both the lint and the typecheck of docs.
+      - run: pnpm --filter docs run lint
+      - run: pnpm --filter docs run build
+      - run: pnpm --filter docs exec playwright install --with-deps chromium
+      - run: pnpm --filter docs run test:a11y
+
+  web-image:
+    name: web / production image
+    needs: [changes, web-verify]
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: web/Dockerfile
+          push: false
+          tags: okroot-web:ci
+          build-args: |
+            VITE_API_BASE_URL=https://app.okroot.co/api
+            VITE_APP_ENV=production
+          cache-from: type=gha,scope=ci-web
+          cache-to: type=gha,scope=ci-web,mode=max
+
+  deploy:
+    name: deploy / scripts
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check the syntax of every deploy script
+        run: for script in deploy/*.sh deploy/tests/*.sh; do bash -n "$script"; done
+      - name: Run the deploy script tests
+        run: for test in deploy/tests/*.test.sh; do bash "$test"; done
+
+  # The pnpm workspace: the lockfile matches every package.json and every
+  # root script has a description. The api scripts themselves run in Docker
+  # and are covered by the api jobs.
+  workspace:
+    name: workspace
+    needs: changes
+    if: needs.changes.outputs.workspace == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Every root script has a description
+        run: |
+          node scripts/help.mjs 2> help-warnings.txt
+          if [ -s help-warnings.txt ]; then cat help-warnings.txt; exit 1; fi
+      - name: Turborepo resolves every task
+        run: pnpm exec turbo run build lint format:check typecheck test --dry=json > /dev/null
 
   # gitleaks-action lists the PR's commits to scan only the diff, which needs
   # pull-requests: read. GITLEAKS_LICENSE has to exist in both the Actions
   # and the Dependabot secret stores (see shared-gitleaks.yml).
   gitleaks:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v1.15.8
+    uses: lumina-w/engineering-standards/.github/workflows/shared-gitleaks.yml@v3.1.5
     permissions:
       contents: read
       pull-requests: read
@@ -159,12 +378,18 @@ jobs:
     secrets:
       GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
-  ci:
-    needs: [lint, migrations, test, docker-build]
+  gate:
+    name: gate
     if: always()
-    uses: ./.github/workflows/product-ci.yml
-    with:
-      lint-result: ${{ needs.lint.result }}
-      migrations-result: ${{ needs.migrations.result }}
-      test-result: ${{ needs.test.result }}
-      docker-build-result: ${{ needs.docker-build.result }}
+    needs: [changes, api-lint, api-migrations, api-test, api-image, ui-verify, page-verify, docs-verify, web-verify, web-image, deploy, workspace, gitleaks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when a needed job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          exit 1
+      - run: echo "Every needed job passed or was skipped."
