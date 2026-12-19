@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
-    uses: lumina-w/engineering-standards/.github/workflows/shared-release-flow.yml@v3.1.5
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-flow.yml@v4.3.9
     with:
       runner-label: ubuntu-latest
       dry-run: ${{ github.event_name == 'workflow_dispatch' }}
@@ -43,7 +43,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: lumina-w/engineering-standards/.github/workflows/shared-release-image-tags.yml@v3.1.5
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-image-tags.yml@v4.3.9
     with:
       runner-label: ubuntu-latest
       tag: ${{ matrix.tag }}
