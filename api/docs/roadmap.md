@@ -7,6 +7,12 @@ Pending work on this repository. Each item says what is missing and who it depen
 <!-- toc -->
 - [Product](#product)
 - [Product work](#product-work)
+- [Backend and web integration](#backend-and-web-integration)
+  - [Phase 5: Pro in the web app](#phase-5-pro-in-the-web-app)
+  - [Phase 8: typed contract and browser tests](#phase-8-typed-contract-and-browser-tests)
+  - [Known gaps](#known-gaps)
+  - [Out of the approved scope](#out-of-the-approved-scope)
+  - [Waiting on the owner (integration)](#waiting-on-the-owner-integration)
 - [Deploy runner](#deploy-runner)
 - [Monorepo migration](#monorepo-migration)
   - [Status (2026-12-12 10:30 COT)](#status-2026-12-12-1030-cot)
@@ -40,7 +46,7 @@ Pending work on this repository. Each item says what is missing and who it depen
 
 Product-wide items: owner decisions and business work that span the OKroot repositories. The founder's decisions are kept in `luminaw-os-back`, `docs/products/okroot/`.
 
-- [ ] **Single Pro price across back, app and landing**: decide currency and an annual plan. Today only USD 4.99 monthly through Stripe exists, in this API and in the app. Touches okroot-back, okroot-front and okroot-page. Depends on: the owner (decision D2, status #2). Once decided, add the price to the catalog's `pro` plan (seeded as a draft, no price) and activate it from Lúmina OS (LW-STD-IPI DR-14).
+- [ ] **Single Pro price across API, app and landing**: decided, USD 4.99 monthly only, no annual plan and no COP. API and catalog use it (`PRO_PRICE_USD`, `seed_catalog`); `web` and `page` still show their own lists (see "Backend and web integration").
 - [ ] **Shared product catalog**: integrate OKroot with the shared product catalog once its service and ownership are defined. Keep Pro pricing, Stripe checkout, scan quotas and feature availability consistent with the published values and backend enforcement. Isolate environments, validate price and terms server-side at checkout, and define secure publication, audit, rollback and outage behavior. Depends on: the catalog service (`apps/catalog` serves the OKroot side). Source: the stale PR #80.
 - [ ] **Consent for sharing account facts with Lúmina OS**: OKroot records none, so the internal commercial API serves every account pseudonymously (`docs/API.md`, "Consent gap"). Define the consent and filter `apps/commercial/selectors/api.py` by it, as Mikairo does. Depends on: the owner.
 - [ ] **Activate the deploy**: the `okroot-vps` runner, the `DEPLOY_ENABLED_STG`/`DEPLOY_ENABLED_PROD` variables and the other repository variables, secrets and DNS (`.github/workflows/cd.yml`, `deploy/DEPLOYMENT.md`). Phase 3 is done in code, but the VPS activation is not verified. Also in okroot-front. Depends on: the owner.
@@ -56,6 +62,50 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 - [ ] **Turn on the internal APIs for Lúmina OS**: deploy the private edge listener that sets `X-OKroot-Internal-Hop` (or Cloudflare Access), publish the Lúmina OS keys in `INTERNAL_COMMERCIAL_PUBLIC_KEYS`, set the `INTERNAL_*_ENABLED` flags, run `seed_catalog` and install the `commercial-daily` cron (`deploy/install-cron.sh`). Also in luminaw-os-back. Depends on: the owner.
 - [ ] **Billing capability of the internal API** (`plans`, `subscriptions`, `payments` answer `capability_not_supported`): needs local payment records from the Stripe webhooks and the price decision above. Source: LW-STD-IPI roadmap 7.4.
 - [ ] **Optional: Redis throttling and cache** if traffic grows. Source: the 2026-05-24 audit (`luminaw-os-back`, `docs/products/okroot/audit-2026-05-24.md`).
+
+## Backend and web integration
+
+Branch `feature/app-improvements`, paused by the owner on 2026-12-25, with no pull request: a single one is opened when the owner asks. Done: real nutrition targets and local dates (phase 2), the features the API already offered (phase 3), offline diary, health, favorites and market (phase 4), and the API side of phase 5. **Do not merge it before the web part of phase 5**: the API already answers 403 to free accounts on `/market/`, and `MercadoPage` still shows them a generic error.
+
+### Phase 5: Pro in the web app
+
+- [ ] **Plan card in the profile**: plan, renewal or end date, Cancel (`ConfirmSheet`) and Resume, shown only when `can_manage`; copy for 409 and 502.
+- [ ] **`MercadoPage` for free accounts**: the Pro block of `AvoidFoodsPage`, moved to `web/src/shared/`, with no market request; also on a 403 with `code: "pro_required"` and for rejected `market` sync operations.
+- [ ] **`Upgrade.tsx` from `GET /api/v1/public/plans`**: remove `PLANS`, the fallback lists and the benefits that do not exist (premium recipes, advanced insights, no ads, priority support). On failure show an error with a retry, never an invented price. A checkout 409 means the account is already Pro.
+- [ ] **Everything about price stays behind `purchasesEnabled()`**, plan card included.
+- [ ] **Wire `useConfirmedLogout`** (`web/src/shared/hooks/`, built and tested, used nowhere) into the logout buttons of `features/auth`: today signing out deletes unsynced changes without warning.
+- [ ] **`web/docs/DESIGN-SYSTEM.md`**: the new `AvoidFoodsPage` states and the items above.
+
+### Phase 8: typed contract and browser tests
+
+Nothing is written yet.
+
+- [ ] **Typed contract**: `openapi-typescript` over `api/openapi.yaml` with a drift check in CI; the web `*Backend` types derive from it.
+- [ ] **`web/e2e/` with Playwright** against the real API and PostgreSQL, on its own Compose project and throwaway database, with only Anthropic and Stripe simulated outside the application code. Flows: signup and onboarding, diary, offline (needs a production build for the service worker), scan to diary, recipes and shopping, free against Pro, subscription with signed webhooks.
+- [ ] **`web / e2e` job in `ci.yml`**, required by `gate`.
+- [ ] **Manual walk of the seven flows in a browser**. Nothing on this branch has been checked in a browser, on a device or against real Stripe: every check so far uses mocks. Include the Dexie 5 to 6 upgrade on a device with data and the Diario after 19:00 COT.
+
+### Known gaps
+
+- [ ] **Offline after a reload**: Insights, the plan and quota, triggers and the diary and health week summaries have no saved copy.
+- [ ] **Double Stripe charge**: with two checkouts opened before paying, the second subscription is only logged (`payments.stripe.second_subscription`); someone has to cancel and refund it by hand.
+- [ ] **Catalog price drift**: changing `PRO_PRICE_USD` changes the checkout at once, but the catalog only after `seed_catalog --sync` or a manual edit.
+- [ ] **`regenerate_markets --force`** deletes the items added by hand.
+- [ ] **Password reset timing** can still hint that an account exists.
+- [ ] **Informal "tú" copy**: voseo remains in the confirmation and reset emails, the quota and login lockout messages, the scanner error and prompt, two insights alerts and the duplicate-trigger error.
+
+### Out of the approved scope
+
+- [ ] **CD detects no changes**: `paths-filter` in `cd.yml` compares `stg` with the default branch; add `base: ${{ github.ref_name }}`, or nothing of this branch is built or deployed.
+- [ ] **Landing**: price and benefits of `page/` (USD 4.99 monthly, no annual selector), `preguntas.astro` and `terminos.astro`.
+- [ ] **Hand-made controls** replaced with `@okroot/ui`: `Progress` in Diario and Onboarding, `Spinner` in `ConfirmEmailPage`, `PaymentSuccess` and `ScannerLoadingState`, `Select` in `AddItemForm`.
+
+### Waiting on the owner (integration)
+
+- [ ] Merge #271 before this branch's pull request: both touch CI.
+- [ ] Have a nutritionist validate the macro split (`calculate_macro_targets`), diabetes included, before production.
+- [ ] In each environment: subscribe the Stripe webhook to the two `customer.subscription.*` events, run `seed_catalog` and set `CLOUDINARY_URL` (`deploy/DEPLOYMENT.md`).
+- [ ] `feature/deploy-operation-scripts` also changes `web/vite.config.ts`, `.env.example`, this file, `CLAUDE.md`, `README.md`, `ci.yml` and `deploy/DEPLOYMENT.md`; the second branch to land resolves the overlap. In `vite.config.ts` keep both changes, without the `api-cache` rule.
 
 ## Deploy runner
 

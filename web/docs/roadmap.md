@@ -24,10 +24,9 @@ Pending work on this repository. Each item says what is missing and who it depen
 
 ## Product work
 
-- [ ] **Single Pro price across back, app and landing**: currency and an annual plan; today only USD 4.99 monthly through Stripe. Also in okroot-back and okroot-page. Depends on: the owner (decision D2).
+- [ ] **Finish the backend and web integration** (Pro screens, browser tests, typed contract): see `api/docs/roadmap.md`, "Backend and web integration".
 - [ ] **Test the native app on a real device and publish it**: camera and gallery in the scanner, Google and Apple sign-in, the Apple authorization code used for revocation, and offline sync inside the WebView.
 - [ ] **Native launcher icons and splash screens with the OKroot logo**: Android `res/mipmap-*` (`ic_launcher`, `ic_launcher_round`, `ic_launcher_foreground` and the adaptive icon background), Android `res/drawable*/splash.png` and iOS `Splash.imageset` still carry the Capacitor default. Generate them from the OKroot brand master (`page/design/logo.png`, 1920x1080), so they are not upscaled from a 512 px icon. The PWA icons, favicons and the iOS `AppIcon-512@2x.png` already come from the master.
-- [ ] **Tell the user when signing in cancelled a pending account deletion** in the native app (the API returns `account_reactivated`).
 - [ ] **Visual review on a real device of the screens with the new bottom nav**; confirm it stays hidden in auth and onboarding. Source: `.claude/CHECKPOINT.md`.
 - [ ] **Finish the v2 design migration**: `Terms` and `Privacy` (the legacy `globals.css` aliases are already gone). Source: `docs/DESIGN-SYSTEM.md` section 11.
 - [ ] **Update `docs/DESIGN-SYSTEM.md` sections 3 and 4** (aliases and radii) to the state of `globals.css`. Source: `docs/DESIGN-SYSTEM.md` section 12, status #21.
