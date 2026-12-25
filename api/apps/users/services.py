@@ -3,6 +3,7 @@ import hmac
 import logging
 import time
 from datetime import timedelta
+from smtplib import SMTPException
 
 import jwt
 import requests
@@ -447,31 +448,65 @@ def purge_deleted_accounts(*, now=None):
     return count
 
 
+class EmailDeliveryError(Exception):
+    """Raised when the mail server does not accept a message."""
+
+
 def send_email_confirmation(*, user):
-    """Email ``user`` a link to confirm their address after registration.
+    """Email ``user`` a link to confirm their current address.
 
     Builds a single-use token via :data:`email_confirmation_token_generator`
     and points it at the frontend confirm page, which reads ``uid``/``token``
-    from the querystring and POSTs them to /api/auth/confirm-email/.
+    from the querystring and POSTs them to /api/auth/confirm-email/. Raises
+    :class:`EmailDeliveryError` when the message cannot be sent.
     """
     uidb64 = urlsafe_base64_encode(force_bytes(user.pk))
     token = email_confirmation_token_generator.make_token(user)
     confirm_link = f"{settings.FRONTEND_EMAIL_CONFIRM_URL}?uid={uidb64}&token={token}"
 
-    send_mail(
-        subject="Confirmá tu email · OKroot",
-        message=(
-            f"Hola {user.name},\n\n"
-            "¡Bienvenido/a a OKroot! Para activar tu cuenta confirmá tu email "
-            f"entrando a este link:\n\n{confirm_link}\n\n"
-            "El link vence en 24 horas. Si no creaste esta cuenta, ignorá "
-            "este mensaje."
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject="Confirmá tu email · OKroot",
+            message=(
+                f"Hola {user.name},\n\n"
+                "¡Bienvenido/a a OKroot! Para activar tu cuenta confirmá tu email "
+                f"entrando a este link:\n\n{confirm_link}\n\n"
+                "El link vence en 24 horas. Si no creaste esta cuenta, ignorá "
+                "este mensaje."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except (SMTPException, OSError) as exc:
+        logger.error(
+            "email_confirmation.send_failed user_id=%s error=%s",
+            user.pk,
+            type(exc).__name__,
+        )
+        raise EmailDeliveryError("The confirmation email could not be sent.") from exc
     logger.info("email_confirmation.sent user_id=%s", user.pk)
+
+
+def try_send_email_confirmation(*, user) -> bool:
+    """Send the confirmation after an account action that is already saved.
+
+    A mail failure (logged by the sender) must not undo or fail that action;
+    the user can ask for the email again.
+    """
+    try:
+        send_email_confirmation(user=user)
+    except EmailDeliveryError:
+        return False
+    return True
+
+
+def resend_email_confirmation(*, user) -> bool:
+    """Send the confirmation again; False when the email is already verified."""
+    if user.is_email_verified:
+        return False
+    send_email_confirmation(user=user)
+    return True
 
 
 def confirm_email(*, uidb64, token):
@@ -505,8 +540,9 @@ def confirm_email(*, uidb64, token):
 def request_password_reset(*, email):
     """Send a password reset email if an active account matches ``email``.
 
-    Returns nothing and never reveals whether the email exists — the view
-    always responds 200 so the endpoint can't be used to enumerate accounts.
+    Returns nothing and never reveals whether the email exists: the view always
+    responds 200 so the endpoint can't be used to enumerate accounts. A failed
+    send is only logged, because an error would happen for real accounts alone.
     """
     user = User.objects.filter(email__iexact=email, is_active=True).first()
     if user is None:
@@ -517,18 +553,26 @@ def request_password_reset(*, email):
     token = default_token_generator.make_token(user)
     reset_link = f"{settings.FRONTEND_PASSWORD_RESET_URL}?uid={uidb64}&token={token}"
 
-    send_mail(
-        subject="Restablecé tu contraseña · OKroot",
-        message=(
-            f"Hola {user.name},\n\n"
-            "Recibimos un pedido para restablecer tu contraseña. Entrá a este "
-            f"link para elegir una nueva:\n\n{reset_link}\n\n"
-            "Si no fuiste vos, ignorá este mensaje y tu contraseña seguirá igual."
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject="Restablecé tu contraseña · OKroot",
+            message=(
+                f"Hola {user.name},\n\n"
+                "Recibimos un pedido para restablecer tu contraseña. Entrá a este "
+                f"link para elegir una nueva:\n\n{reset_link}\n\n"
+                "Si no fuiste vos, ignorá este mensaje y tu contraseña seguirá igual."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except (SMTPException, OSError) as exc:
+        logger.error(
+            "password_reset.request.send_failed user_id=%s error=%s",
+            user.pk,
+            type(exc).__name__,
+        )
+        return
     logger.info("password_reset.request.sent user_id=%s", user.pk)
 
 

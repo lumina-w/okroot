@@ -20,6 +20,7 @@ export function useSyncReconciliation(): void {
       // Prefix match: ['diary'] covers day + week; ['recipes'] covers favorites.
       void queryClient.invalidateQueries({ queryKey: ["diary"] });
       void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+      void queryClient.invalidateQueries({ queryKey: ["shopping"] });
     });
     return off;
   }, [queryClient]);

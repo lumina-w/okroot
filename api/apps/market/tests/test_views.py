@@ -48,6 +48,31 @@ class MarketEndpointTest(APITestCase):
         assert "Pollo" in names
         assert "Espinaca" not in names
 
+    def test_base_catalog_is_filtered_by_user_conditions(self):
+        BaseFood.objects.create(
+            name="Pan común",
+            category=BaseFood.CATEGORY_GRAIN,
+            default_unit="kg",
+            is_sin_tacc=False,
+            is_sin_lactosa=True,
+        )
+        BaseFood.objects.create(
+            name="Arepa",
+            category=BaseFood.CATEGORY_GRAIN,
+            default_unit="kg",
+            is_sin_tacc=True,
+            is_sin_lactosa=True,
+        )
+        self.client.force_authenticate(user=self.user)
+        names = {f["name"] for f in self.client.get("/api/market/base/").data["data"]}
+        assert {"Pan común", "Arepa"} <= names
+
+        self.user.is_celiaca = True
+        self.user.save()
+        names = {f["name"] for f in self.client.get("/api/market/base/").data["data"]}
+        assert "Arepa" in names
+        assert "Pan común" not in names
+
     def test_regenerate_force_wipes_custom(self):
         self.client.force_authenticate(user=self.user)
         self.client.get("/api/market/")

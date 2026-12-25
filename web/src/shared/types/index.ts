@@ -50,6 +50,8 @@ export interface User {
   onboardingComplete?: boolean;
   /** False for Google/Apple accounts until they create a password. */
   hasPassword?: boolean;
+  /** Only an explicit `false` asks the user to confirm their email. */
+  isEmailVerified?: boolean;
   dateJoined?: Date;
   /** Optional: absent on a user persisted before the backend started sending it. */
   freeMonthlyScanLimit?: number;

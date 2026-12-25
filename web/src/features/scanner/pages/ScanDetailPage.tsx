@@ -24,6 +24,9 @@ import {
   formatScanRiskSummary,
   resolveIngredientDetails,
 } from "@/features/scanner/lib/ingredientExplanations";
+import { scanSummary } from "@/features/scanner/lib/scanSummary";
+import { scanConfirmation, scanToMeal } from "@/shared/hooks/scanMeal";
+import { AddToDiary } from "@/shared/ui/organisms/AddToDiary";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 
@@ -77,6 +80,7 @@ export default function ScanDetailPage() {
     diabetes: user?.isDiabetica,
     lactose: user?.isLactosa,
   });
+  const summary = scanSummary(scan);
   const ingredientExplanations = resolveIngredientDetails(scan);
 
   return (
@@ -127,25 +131,21 @@ export default function ScanDetailPage() {
           </button>
         ) : (
           <div
-            aria-label="Vista previa de etiqueta sin foto"
             className="flex flex-col items-center justify-center gap-2 rounded-surface border border-dashed border-border bg-subtle/60 px-5 py-7 text-center"
           >
             <div className="grid h-11 w-11 place-items-center rounded-full bg-surface text-fg-muted shadow-raised">
               <Camera size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
             <p className="m-0 font-body text-body-sm font-semibold text-fg-soft">
-              Vista previa de etiqueta (mockup)
-            </p>
-            <p className="m-0 max-w-[260px] font-body text-label-md text-fg-muted">
-              La foto real tomada con la cámara se mostrará aquí en tus próximos escaneos.
+              Este escaneo no tiene foto guardada
             </p>
           </div>
         )}
 
-        {scan.analysisText?.trim() && (
+        {summary && (
           <Card padding="px-[18px] py-4">
             <p className="m-0 whitespace-pre-line font-body text-body-md leading-[1.6] text-fg-soft">
-              {scan.analysisText}
+              {summary}
             </p>
           </Card>
         )}
@@ -214,6 +214,14 @@ export default function ScanDetailPage() {
         />
 
         <MacrosGrid macros={scan.macros} tone="white" />
+
+        {scan.macros && (
+          <AddToDiary
+            key={scan.id}
+            meal={scanToMeal(scan.productName, scan.macros)}
+            confirmation={scanConfirmation(scan.verdict)}
+          />
+        )}
       </article>
 
       {scan.thumbnailUrl && (

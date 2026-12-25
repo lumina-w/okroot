@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Trash2, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Trash2, Plus } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import type { DiaryEntry } from "@/shared/types";
 
@@ -12,6 +12,7 @@ interface MealAccordionProps {
   kcalGoal: number | null;
   items: MealItem[];
   onAdd: () => void;
+  onEdit: (id: string) => void;
   onRemove: (id: string) => void;
 }
 
@@ -29,6 +30,7 @@ export function MealAccordion({
   kcalGoal,
   items,
   onAdd,
+  onEdit,
   onRemove,
 }: MealAccordionProps) {
   const [open, setOpen] = useState(items.length > 0);
@@ -111,6 +113,14 @@ export function MealAccordion({
                         </p>
                       )}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => onEdit(item.id)}
+                      className="w-11 h-11 grid place-items-center rounded-full text-border-strong transition-colors duration-150 hover:bg-accent-subtle hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                      aria-label={`Editar ${item.name}`}
+                    >
+                      <Pencil size={17} strokeWidth={1.8} aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onRemove(item.id)}

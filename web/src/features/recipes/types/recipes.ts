@@ -27,6 +27,14 @@ export interface RecipeBackend {
   is_favorited: boolean;
 }
 
+/** GET /recipes/recommend/ nests macros and has no ingredients or steps. */
+export interface RecipeRecommendationBackend {
+  id: number;
+  name: string;
+  prep_time_min: number;
+  macros: { calories: number; protein_g: number };
+}
+
 export interface RecipeListBackend {
   count: number;
   next: string | null;
@@ -64,6 +72,14 @@ export interface Recipe {
   imageUrl?: string | null;
   requiresSpecialtyIngredients: boolean;
   isFavorited: boolean;
+}
+
+export interface RecipeRecommendation {
+  id: number;
+  name: string;
+  prepTimeMin: number;
+  calories: number;
+  proteinG: number;
 }
 
 export interface RecipeListResponse {

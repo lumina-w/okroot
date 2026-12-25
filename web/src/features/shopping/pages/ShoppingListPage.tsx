@@ -1,43 +1,85 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Download, Plus } from "lucide-react";
+import { ChevronDown, Download, ListPlus, Plus } from "lucide-react";
 
 import { Spinner, Button, Checkbox, BackButton, Alert, StickyBar } from "@/shared/ui";
 import { AddItemForm } from "@/features/shopping/components/AddItemForm";
+import {
+  useAddIngredientsToList,
+  type AddIngredientsResult,
+} from "@/features/shopping/hooks/useAddIngredientsToList";
 import { useShoppingList } from "@/shared/hooks/useShoppingList";
 import { isApiError } from "@/shared/api";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 
-const CHECK_STORAGE_KEY = "root.shoppingList.checked";
-
-function loadChecks(): Record<string, boolean> {
-  if (typeof localStorage === "undefined") return {};
-  try {
-    return JSON.parse(
-      localStorage.getItem(CHECK_STORAGE_KEY) ?? "{}",
-    ) as Record<string, boolean>;
-  } catch {
-    return {};
-  }
+interface Notice {
+  variant: "success" | "info" | "destructive";
+  text: string;
 }
 
-function saveChecks(map: Record<string, boolean>): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(CHECK_STORAGE_KEY, JSON.stringify(map));
+const count = (n: number): string =>
+  `${n} ingrediente${n === 1 ? "" : "s"}`;
+
+function toNotice(r: AddIngredientsResult): Notice {
+  const parts: string[] = [];
+  if (r.added.length > 0)
+    parts.push(`Agregamos ${count(r.added.length)} a tu lista.`);
+  if (r.queued.length > 0)
+    parts.push(
+      `Sin conexión: ${count(r.queued.length)} se agregará${r.queued.length === 1 ? "" : "n"} cuando vuelva la red.`,
+    );
+  if (r.skipped.length > 0)
+    parts.push(`Ya estaba${r.skipped.length === 1 ? "" : "n"} en tu lista: ${r.skipped.join(", ")}.`);
+  if (r.failed.length > 0)
+    parts.push(
+      `No pudimos guardar: ${r.failed.join(", ")}. Lo intentaremos de nuevo.`,
+    );
+  const variant =
+    r.failed.length > 0
+      ? "destructive"
+      : r.added.length > 0
+        ? "success"
+        : "info";
+  return { variant, text: parts.join(" ") };
 }
 
 export default function ShoppingListPage() {
   usePageTitle("Lista de compras");
   const { shoppingList, shoppingListError, shoppingListQuery } =
     useShoppingList();
-  const [checks, setChecks] = useState<Record<string, boolean>>(loadChecks);
+  const { addIngredients, isAdding, isReady, isListError } =
+    useAddIngredientsToList();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [recipesOpen, setRecipesOpen] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
 
-  useEffect(() => saveChecks(checks), [checks]);
+  const selection = (shoppingList?.ingredients ?? []).filter((i) =>
+    selected.has(i),
+  );
 
-  const toggle = (ing: string) => setChecks((c) => ({ ...c, [ing]: !c[ing] }));
+  const toggle = (ing: string) => {
+    setNotice(null);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(ing)) next.add(ing);
+      return next;
+    });
+  };
+
+  const handleAddSelected = async () => {
+    setNotice(null);
+    try {
+      setNotice(toNotice(await addIngredients(selection)));
+      setSelected(new Set());
+    } catch {
+      setNotice({
+        variant: "destructive",
+        text: "No pudimos agregar los ingredientes. Intenta de nuevo.",
+      });
+    }
+  };
 
   const handleDownload = () => {
     if (!shoppingList || typeof document === "undefined") return;
@@ -59,11 +101,6 @@ export default function ShoppingListPage() {
     setDownloaded(true);
     setTimeout(() => setDownloaded(false), 2000);
   };
-
-  const totalChecked = useMemo(
-    () => (shoppingList?.ingredients ?? []).filter((i) => checks[i]).length,
-    [shoppingList, checks],
-  );
 
   const errMsg =
     shoppingListError && isApiError(shoppingListError)
@@ -121,7 +158,7 @@ export default function ShoppingListPage() {
           <div className="flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <span className="font-body text-body-sm text-fg-muted">
-                {totalChecked} de {ingredientsCount} marcados
+                {selection.length} de {ingredientsCount} seleccionados
               </span>
               <Link
                 to="/shopping-list"
@@ -133,7 +170,6 @@ export default function ShoppingListPage() {
 
             <ul className="m-0 list-none overflow-hidden rounded-surface border border-border bg-surface p-0">
               {shoppingList.ingredients.map((ing) => {
-                const isChecked = !!checks[ing];
                 return (
                   <li
                     key={ing}
@@ -141,18 +177,12 @@ export default function ShoppingListPage() {
                   >
                     <label className="flex cursor-pointer items-center gap-3 bg-surface px-4 py-3.5">
                       <Checkbox
-                        checked={isChecked}
+                        checked={selected.has(ing)}
+                        disabled={isAdding}
                         onChange={() => toggle(ing)}
-                        aria-label={`Marcar ${ing}`}
+                        aria-label={`Seleccionar ${ing}`}
                       />
-                      <span
-                        className={[
-                          "flex-1 font-body text-body-md",
-                          isChecked
-                            ? "text-border-strong line-through"
-                            : "text-fg",
-                        ].join(" ")}
-                      >
+                      <span className="flex-1 font-body text-body-md text-fg">
                         {ing}
                       </span>
                     </label>
@@ -161,7 +191,25 @@ export default function ShoppingListPage() {
               })}
             </ul>
 
+            {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
+            {isListError && !isReady && (
+              <Alert variant="destructive">
+                No pudimos cargar tu lista, así que no podemos agregar
+                ingredientes por ahora.
+              </Alert>
+            )}
+
             <Button
+              onClick={() => void handleAddSelected()}
+              disabled={selection.length === 0 || !isReady || isAdding}
+              aria-busy={isAdding}
+              icon={<ListPlus size={18} strokeWidth={1.8} aria-hidden="true" />}
+            >
+              {isAdding ? "Agregando…" : "Agregar a mi lista"}
+            </Button>
+
+            <Button
+              variant="secondary"
               onClick={handleDownload}
               aria-label="Descargar lista en CSV"
               icon={<Download size={18} strokeWidth={1.8} aria-hidden="true" />}

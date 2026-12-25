@@ -26,13 +26,15 @@ import type {
 
 const ITEMS_KEY = ["shopping", "items"] as const;
 /** Endpoint pending ops replay against once /sync/batch/ drains them. */
-const ITEMS_ENDPOINT = "/recipes/shopping-list/items/";
+export const SHOPPING_ITEMS_ENDPOINT = "/recipes/shopping-list/items/";
 
 export interface UseShoppingItemsResult {
   items: ShoppingItemWithRotation[];
   visibleItems: ShoppingItemWithRotation[];
   weekNumber: number;
   isLoading: boolean;
+  /** True once the list is known, from the server or the query cache. */
+  isReady: boolean;
   isError: boolean;
   error: ApiError | null;
   addItem: (payload: AddShoppingListItemPayload) => Promise<ShoppingItem>;
@@ -97,7 +99,7 @@ async function enqueue(
   await savePendingOp({
     idempotencyKey: generateIdempotencyKey(),
     type: "shopping",
-    endpoint: ITEMS_ENDPOINT,
+    endpoint: SHOPPING_ITEMS_ENDPOINT,
     payload: { op, ...payload },
   });
 }
@@ -284,6 +286,7 @@ export function useShoppingItems(): UseShoppingItemsResult {
     visibleItems: visible,
     weekNumber,
     isLoading: itemsQuery.isLoading,
+    isReady: itemsQuery.data !== undefined,
     isError: itemsQuery.isError,
     error: itemsQuery.error ?? null,
     addItem,

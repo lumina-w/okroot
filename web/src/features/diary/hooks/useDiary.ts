@@ -147,6 +147,7 @@ export function useDiary(dateInput?: string): UseDiaryResult {
     onSuccess: (entry) => {
       void saveMealToCache(entry).catch(() => {});
       queryClient.invalidateQueries({ queryKey: dayKey });
+      queryClient.invalidateQueries({ queryKey: ["diary", "week"] });
     },
   });
 

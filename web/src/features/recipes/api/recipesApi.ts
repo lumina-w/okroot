@@ -1,5 +1,8 @@
 import { request, apiRoutes, unwrapData } from "@/shared/api";
-import { mapRecipe } from "@/features/recipes/mappers/recipeMapper";
+import {
+  mapRecipe,
+  mapRecommendation,
+} from "@/features/recipes/mappers/recipeMapper";
 import type {
   Recipe,
   RecipeBackend,
@@ -7,6 +10,8 @@ import type {
   RecipeFavoriteBackend,
   RecipeFilters,
   RecipeListResponse,
+  RecipeRecommendation,
+  RecipeRecommendationBackend,
 } from "@/features/recipes/types/recipes";
 
 export const recipesApi = {
@@ -38,13 +43,10 @@ export const recipesApi = {
     }));
   },
 
-  recommend(): Promise<Recipe[]> {
-    return request<{ data: RecipeBackend[] } | RecipeBackend[]>(
-      apiRoutes.recipes.recommend,
-    ).then((r) => {
-      const arr = Array.isArray(r) ? r : (r as { data: RecipeBackend[] }).data;
-      return Array.isArray(arr) ? arr.map(mapRecipe) : [];
-    });
+  recommend(): Promise<RecipeRecommendation[]> {
+    return request<unknown>(apiRoutes.recipes.recommend).then((r) =>
+      unwrapData<RecipeRecommendationBackend[]>(r).map(mapRecommendation),
+    );
   },
 
   getDetail(id: number): Promise<Recipe> {

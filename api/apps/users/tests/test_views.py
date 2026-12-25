@@ -1,3 +1,4 @@
+from smtplib import SMTPException
 from unittest.mock import patch
 
 from django.contrib.auth.tokens import default_token_generator
@@ -482,6 +483,24 @@ class PasswordResetRequestTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 0)
+
+    def _request(self, email):
+        response = self.client.post(PASSWORD_RESET_URL, {"email": email}, format="json")
+        return response.status_code, response.content
+
+    def test_response_is_identical_for_known_unknown_and_failed_send(self):
+        unknown = self._request("nobody@test.com")
+        self.assertEqual(unknown[0], status.HTTP_200_OK)
+        self.assertEqual(self._request("reset@test.com"), unknown)
+        for error in (SMTPException("rejected"), ConnectionRefusedError()):
+            with (
+                self.subTest(error=error),
+                patch("apps.users.services.send_mail", side_effect=error) as send,
+                self.assertLogs("apps.users.services", "ERROR") as logs,
+            ):
+                self.assertEqual(self._request("reset@test.com"), unknown)
+                send.assert_called_once()
+                self.assertIn("password_reset.request.send_failed", logs.output[0])
 
     def test_request_malformed_email_returns_400(self):
         response = self.client.post(

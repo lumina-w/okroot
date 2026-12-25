@@ -10,6 +10,7 @@ import { isApiError } from "@/shared/api";
 import { authApi } from "@/features/auth/api/authApi";
 import { useTokenRefresh } from "@/shared/sync/useTokenRefresh";
 import { useAuthStore } from "@/features/auth/stores/auth";
+import { useReactivationNoticeStore } from "@/features/auth/stores/reactivationNotice";
 import { useLogoutCleanup } from "@/shared/hooks/useLogoutCleanup";
 import type { ApiError } from "@/shared/types/http";
 import type {
@@ -96,46 +97,44 @@ export function useAuth(): UseAuthResult {
   /* ── Proactive refresh (scheduled, before expiry) ─────────── */
   useTokenRefresh();
 
+  const startSession = useCallback(
+    (res: AuthResponse) => {
+      setSession(res);
+      queryClient.setQueryData(ME_QUERY_KEY, res.user);
+      if (res.accountReactivated) useReactivationNoticeStore.getState().show();
+    },
+    [queryClient, setSession],
+  );
+
   /* ── Mutations ────────────────────────────────────────────── */
   const loginMutation = useMutation<AuthResponse, ApiError, LoginPayload>({
     mutationFn: (payload) => authApi.login(payload),
-    onSuccess: (res) => {
-      setSession(res);
-      queryClient.setQueryData(ME_QUERY_KEY, res.user);
-    },
+    onSuccess: startSession,
   });
 
   const googleMutation = useMutation<AuthResponse, ApiError, GoogleAuthPayload>(
     {
       mutationFn: (payload) => authApi.google(payload),
-      onSuccess: (res) => {
-        setSession(res);
-        queryClient.setQueryData(ME_QUERY_KEY, res.user);
-      },
+      onSuccess: startSession,
     },
   );
 
   const appleMutation = useMutation<AuthResponse, ApiError, AppleAuthPayload>({
     mutationFn: (payload) => authApi.apple(payload),
-    onSuccess: (res) => {
-      setSession(res);
-      queryClient.setQueryData(ME_QUERY_KEY, res.user);
-    },
+    onSuccess: startSession,
   });
 
   const registerMutation = useMutation<AuthResponse, ApiError, RegisterPayload>(
     {
       mutationFn: (payload) => authApi.register(payload),
-      onSuccess: (res) => {
-        setSession(res);
-        queryClient.setQueryData(ME_QUERY_KEY, res.user);
-      },
+      onSuccess: startSession,
     },
   );
 
   /** Drop every trace of the session on this device (no server call). */
   const endLocalSession = useCallback(() => {
     clearAuth();
+    useReactivationNoticeStore.getState().dismiss();
     void logoutCleanup();
     queryClient.removeQueries({ queryKey: ME_QUERY_KEY });
     queryClient.removeQueries({ queryKey: ["subscription"] });

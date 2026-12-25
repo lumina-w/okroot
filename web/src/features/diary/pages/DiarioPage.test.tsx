@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -67,5 +67,17 @@ describe("DiarioPage goals", () => {
 
     await screen.findByLabelText("Macros del día");
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  });
+
+  it("opens a logged meal for editing", async () => {
+    renderPage({ dailyCalorieTarget: 2000, macroTargets: null });
+
+    await screen.findByLabelText("Macros del día");
+    for (const toggle of screen.getAllByRole("button", { expanded: false }))
+      if (toggle.id.startsWith("meal-")) fireEvent.click(toggle);
+    fireEvent.click(await screen.findByRole("button", { name: /^Editar / }));
+    expect(
+      await screen.findByRole("dialog", { name: "Editar comida" }),
+    ).toBeInTheDocument();
   });
 });

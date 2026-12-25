@@ -213,6 +213,15 @@ class EmailConfirmationSerializer(serializers.Serializer):
     token = serializers.CharField()
 
 
+class ResendConfirmationSerializer(serializers.Serializer):
+    sent = serializers.BooleanField()
+
+
+class ResendConfirmationResponseSerializer(serializers.Serializer):
+    data = ResendConfirmationSerializer()
+    message = serializers.CharField()
+
+
 class OnboardingSerializer(serializers.Serializer):
     weight_kg = serializers.FloatField(min_value=1)
     height_cm = serializers.FloatField(min_value=1)
@@ -383,6 +392,11 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "fit_goal",
         }
         recalculate = any(field in validated_data for field in tdee_fields)
+
+        # A change of letter case is still the same mailbox.
+        new_email = validated_data.get("email", instance.email)
+        if new_email.lower() != instance.email.lower():
+            instance.is_email_verified = False
 
         for field, value in validated_data.items():
             setattr(instance, field, value)

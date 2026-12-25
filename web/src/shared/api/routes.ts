@@ -17,6 +17,7 @@ export const apiRoutes = {
     passwordReset: "/auth/password-reset/",
     passwordResetConfirm: "/auth/password-reset-confirm/",
     confirmEmail: "/auth/confirm-email/",
+    resendConfirmation: "/auth/resend-confirmation/",
     me: "/auth/me/",
     profile: "/auth/profile/",
     onboarding: "/auth/onboarding/",

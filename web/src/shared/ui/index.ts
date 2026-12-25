@@ -5,5 +5,4 @@ export * from "@okroot/ui";
 
 export { BackButton } from "@/shared/ui/atoms/BackButton";
 export { BottomNav } from "@/shared/ui/organisms/BottomNav";
-export { VerdictCard } from "@/shared/ui/organisms/VerdictCard";
 export { MealAccordion } from "@/shared/ui/organisms/MealAccordion";

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, Crown, LogOut, Plus, Save, Trash2, X } from "lucide-react";
@@ -7,6 +7,7 @@ import {
   Alert,
   BackButton,
   Button,
+  Checkbox,
   ConfirmSheet,
   DatePickerModal,
   Input,
@@ -17,6 +18,7 @@ import { ME_QUERY_KEY, useAuth } from "@/features/auth/hooks/useAuth";
 import { useTriggers } from "@/features/auth/hooks/useTriggers";
 import { AppInstallSection } from "@/features/auth/components/AppInstallSection";
 import { ChangePasswordCard } from "@/features/auth/components/ChangePasswordCard";
+import { EmailConfirmationNotice } from "@/features/auth/components/EmailConfirmationNotice";
 import { DeleteAccountSection } from "@/features/auth/components/DeleteAccountSection";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
@@ -24,7 +26,7 @@ import { isApiError } from "@/shared/api";
 import { authApi } from "@/features/auth/api/authApi";
 import { conditionsFromUser } from "@/features/auth/mappers/userMapper";
 import { FIT_GOAL_MAP, ACTIVITY_LEVEL_MAP } from "@/shared/lib/constants";
-import type { TriggerCondition } from "@/features/auth/types/auth";
+import type { TriggerCondition, User } from "@/features/auth/types/auth";
 import type { Condition } from "@/shared/types";
 
 const CONDITIONS: { id: Condition; label: string }[] = [
@@ -121,6 +123,12 @@ async function readAvatarFile(file: File): Promise<string> {
   });
 }
 
+const SAVED_MESSAGE = "Cambios guardados";
+
+function sameConditions(a: Condition[], b: Condition[]): boolean {
+  return a.length === b.length && a.every((x) => b.includes(x));
+}
+
 type WeightUnit = "kg" | "lb";
 type HeightUnit = "cm" | "m";
 const LB_PER_KG = 2.20462;
@@ -139,7 +147,31 @@ function convertHeight(v: string, from: HeightUnit, to: HeightUnit): string {
   const n = Number(v);
   if (Number.isNaN(n)) return v;
   const cm = from === "m" ? n * 100 : n;
-  return String(to === "m" ? round1(cm / 100) : Math.round(cm));
+  return String(to === "m" ? Math.round(cm) / 100 : Math.round(cm));
+}
+
+// The field shows a rounded value, so an untouched field must resolve to the
+// stored measure instead of being parsed back from the text.
+function weightInKg(
+  text: string,
+  unit: WeightUnit,
+  stored?: number | null,
+): number | null {
+  if (!text) return null;
+  if (stored != null && text === convertWeight(String(stored), "kg", unit))
+    return stored;
+  return round1(unit === "lb" ? Number(text) / LB_PER_KG : Number(text));
+}
+
+function heightInCm(
+  text: string,
+  unit: HeightUnit,
+  stored?: number | null,
+): number | null {
+  if (!text) return null;
+  if (stored != null && text === convertHeight(String(stored), "cm", unit))
+    return stored;
+  return Math.round(unit === "m" ? Number(text) * 100 : Number(text));
 }
 
 function UnitToggle({
@@ -266,34 +298,63 @@ export default function ProfilePage() {
   const [activity, setActivity] = useState<string>(
     user?.activityLevel ?? "sedentary",
   );
+  const [preferLocal, setPreferLocal] = useState(
+    user?.preferLocalIngredients ?? false,
+  );
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
-  // Keep form synced with /auth/me/ when it resolves after mount (e.g. fresh
-  // avatar_url from backend) as long as the user has not edited fields yet.
-  const lastSyncedUserRef = useRef<typeof user>(null);
+  const [savedMessage, setSavedMessage] = useState(SAVED_MESSAGE);
+
+  const differsFrom = useCallback(
+    (u: User): boolean =>
+      name.trim() !== (u.name ?? "").trim() ||
+      email.trim() !== (u.email ?? "").trim() ||
+      avatarUrl !== (u.avatarUrl ?? "") ||
+      !sameConditions(conditions, conditionsFromUser(u)) ||
+      fitGoal !== (u.fitGoal ?? "none") ||
+      birthDate !== (u.birthDate ?? "") ||
+      weightInKg(weight, weightUnit, u.weightKg) !== (u.weightKg ?? null) ||
+      heightInCm(height, heightUnit, u.heightCm) !== (u.heightCm ?? null) ||
+      activity !== (u.activityLevel ?? "sedentary") ||
+      preferLocal !== (u.preferLocalIngredients ?? false),
+    [
+      name,
+      email,
+      avatarUrl,
+      conditions,
+      fitGoal,
+      birthDate,
+      weight,
+      weightUnit,
+      height,
+      heightUnit,
+      activity,
+      preferLocal,
+    ],
+  );
+
+  // Follow the profile when it is refreshed after mount, unless the form has
+  // unsaved edits against the profile it was filled from.
+  const lastSyncedUserRef = useRef(user);
   useEffect(() => {
-    if (!user || user === lastSyncedUserRef.current) return;
     const prev = lastSyncedUserRef.current;
-    const wasClean =
-      !prev ||
-      (name.trim() === (prev.name ?? "").trim() &&
-        email.trim() === (prev.email ?? "").trim() &&
-        avatarUrl === (prev.avatarUrl ?? ""));
+    if (!user || user === prev) return;
     lastSyncedUserRef.current = user;
-    if (!wasClean && prev) return;
+    if (prev && differsFrom(prev)) return;
     setName(user.name ?? "");
     setEmail(user.email ?? "");
     setAvatarUrl(user.avatarUrl ?? "");
     setConditions(conditionsFromUser(user));
     setFitGoal(user.fitGoal ?? "none");
     setBirthDate(user.birthDate ?? "");
-    setWeight(String(user.weightKg ?? ""));
-    setHeight(String(user.heightCm ?? ""));
+    setWeight(convertWeight(String(user.weightKg ?? ""), "kg", weightUnit));
+    setHeight(convertHeight(String(user.heightCm ?? ""), "cm", heightUnit));
     setActivity(user.activityLevel ?? "sedentary");
-  }, [user, name, email, avatarUrl]);
+    setPreferLocal(user.preferLocalIngredients ?? false);
+  }, [user, differsFrom, weightUnit, heightUnit]);
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -319,13 +380,23 @@ export default function ProfilePage() {
 
   const setWeightUnit = (u: string) => {
     if (u === weightUnit) return;
-    setWeight((w) => convertWeight(w, weightUnit, u as WeightUnit));
+    const kg = weightInKg(weight, weightUnit, user?.weightKg);
+    setWeight(
+      kg !== null && kg === user?.weightKg
+        ? convertWeight(String(kg), "kg", u as WeightUnit)
+        : convertWeight(weight, weightUnit, u as WeightUnit),
+    );
     setWeightUnitState(u as WeightUnit);
     setSaved(false);
   };
   const setHeightUnit = (u: string) => {
     if (u === heightUnit) return;
-    setHeight((h) => convertHeight(h, heightUnit, u as HeightUnit));
+    const cm = heightInCm(height, heightUnit, user?.heightCm);
+    setHeight(
+      cm !== null && cm === user?.heightCm
+        ? convertHeight(String(cm), "cm", u as HeightUnit)
+        : convertHeight(height, heightUnit, u as HeightUnit),
+    );
     setHeightUnitState(u as HeightUnit);
     setSaved(false);
   };
@@ -346,8 +417,6 @@ export default function ProfilePage() {
     }
     setSaving(true);
     setSaveError(null);
-    const w = Number(weight);
-    const h = Number(height);
     try {
       const updated = await authApi.updateProfile({
         name: trimmedName,
@@ -359,19 +428,28 @@ export default function ProfilePage() {
         fit_goal: fitGoal,
         birth_date: birthDate || null,
         age: calculateAgeFromBirthDate(birthDate) ?? (user?.age ?? null),
-        weight_kg: weight
-          ? round1(weightUnit === "lb" ? w / LB_PER_KG : w)
-          : null,
-        height_cm: height ? Math.round(heightUnit === "m" ? h * 100 : h) : null,
+        weight_kg: weightInKg(weight, weightUnit, user?.weightKg),
+        height_cm: heightInCm(height, heightUnit, user?.heightCm),
         activity_level: activity,
+        prefer_local_ingredients: preferLocal,
       });
+      const emailChanged =
+        updated.email.toLowerCase() !== (user?.email ?? "").toLowerCase();
       lastSyncedUserRef.current = updated;
       setUser(updated);
       queryClient.setQueryData(ME_QUERY_KEY, updated);
       setName(updated.name);
       setEmail(updated.email);
       setAvatarUrl(updated.avatarUrl ?? "");
+      setSavedMessage(
+        emailChanged && updated.isEmailVerified === false
+          ? `${SAVED_MESSAGE}. Tu nuevo correo ${updated.email} está pendiente de confirmación: revisa esa bandeja y, si no te llegó el enlace, usa "Reenviar correo".`
+          : SAVED_MESSAGE,
+      );
       setSaved(true);
+      // Both lists are filtered by the profile on the server.
+      void queryClient.invalidateQueries({ queryKey: ["recipes"] });
+      void queryClient.invalidateQueries({ queryKey: ["market", "base"] });
     } catch (err) {
       setSaveError(
         isApiError(err) ? err.message : "No se pudieron guardar los cambios.",
@@ -393,34 +471,12 @@ export default function ProfilePage() {
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 
-  // Enable "Guardar cambios" only when the form differs from the canonical
-  // profile. Weight/height are normalized to kg/cm (the stored unit) so a
-  // unit toggle alone doesn't count as a change.
-  const sameConditions = (a: Condition[], b: Condition[]) =>
-    a.length === b.length && a.every((x) => b.includes(x));
-  const curWeightKg = weight
-    ? round1(weightUnit === "lb" ? Number(weight) / LB_PER_KG : Number(weight))
-    : null;
-  const curHeightCm = height
-    ? Math.round(heightUnit === "m" ? Number(height) * 100 : Number(height))
-    : null;
   const maxBirthDateIso = (() => {
     const d = new Date();
     d.setFullYear(d.getFullYear() - 13);
     return d.toISOString().slice(0, 10);
   })();
-  const isDirty = Boolean(
-    user &&
-    (name.trim() !== (user.name ?? "").trim() ||
-      email.trim() !== (user.email ?? "").trim() ||
-      avatarUrl !== (user.avatarUrl ?? "") ||
-      !sameConditions(conditions, conditionsFromUser(user)) ||
-      fitGoal !== (user.fitGoal ?? "none") ||
-      birthDate !== (user.birthDate ?? "") ||
-      curWeightKg !== (user.weightKg ?? null) ||
-      curHeightCm !== (user.heightCm ?? null) ||
-      activity !== (user.activityLevel ?? "sedentary")),
-  );
+  const isDirty = user !== null && differsFrom(user);
 
   return (
     <div className="screen flex min-h-dvh flex-col pb-3">
@@ -502,6 +558,8 @@ export default function ProfilePage() {
         </div>
 
         {avatarError && <Alert variant="destructive">{avatarError}</Alert>}
+
+        <EmailConfirmationNotice key={user?.email} />
 
         <div
           role="tablist"
@@ -816,6 +874,22 @@ export default function ProfilePage() {
             options={ACTIVITY_SELECT_OPTIONS}
           />
         </section>
+
+        <section aria-labelledby="profile-recipes" className={CARD}>
+          <h2 id="profile-recipes" className={CARD_TITLE}>
+            Recetas
+          </h2>
+          <label className="flex cursor-pointer items-center gap-3 font-body text-body-md text-fg">
+            <Checkbox
+              checked={preferLocal}
+              onChange={(e) => {
+                setPreferLocal(e.target.checked);
+                setSaved(false);
+              }}
+            />
+            Prefiero recetas con ingredientes locales
+          </label>
+        </section>
           </>
         )}
 
@@ -829,10 +903,10 @@ export default function ProfilePage() {
               <Alert
                 variant="success"
                 placement="floating"
-                autoHideMs={2500}
+                autoHideMs={savedMessage === SAVED_MESSAGE ? 2500 : 8000}
                 onDismiss={() => setSaved(false)}
               >
-                Cambios guardados
+                {savedMessage}
               </Alert>
             )}
             {saveError && (

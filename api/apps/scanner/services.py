@@ -29,27 +29,27 @@ _FALLBACK_ANALYSIS_TEXT = "Servicio de análisis no disponible. Intentá de nuev
 # ``unknown`` verdict never ships an empty or vague ``analysis_text``.
 _UNREADABLE_MESSAGES = {
     ScanEntry.UNREADABLE_BLURRY: (
-        "Foto borrosa: volvé a enfocar la lista de ingredientes y sacá la foto sin mover el celular."
+        "Foto borrosa: vuelve a enfocar la lista de ingredientes y toma la foto sin mover el celular."
     ),
     ScanEntry.UNREADABLE_LOW_RESOLUTION: (
-        "Imagen de baja resolución: acercá la cámara a la etiqueta y sacá una foto más nítida."
+        "Imagen de baja resolución: acerca la cámara a la etiqueta y toma una foto más nítida."
     ),
     ScanEntry.UNREADABLE_POOR_LIGHTING: (
-        "Poca luz: buscá un lugar más iluminado y reintentá la foto de la etiqueta."
+        "Poca luz: busca un lugar más iluminado y reintenta la foto de la etiqueta."
     ),
     ScanEntry.UNREADABLE_GLARE: (
-        "Hay reflejos sobre la etiqueta: incliná el envase para evitar el brillo y reintentá."
+        "Hay reflejos sobre la etiqueta: inclina el envase para evitar el brillo y reintenta."
     ),
     ScanEntry.UNREADABLE_CROPPED_TEXT: (
-        "Falta parte del texto: encuadrá la lista de ingredientes completa dentro de la foto."
+        "Falta parte del texto: encuadra la lista de ingredientes completa dentro de la foto."
     ),
     ScanEntry.UNREADABLE_NO_INGREDIENTS: (
-        "No se ve la lista de ingredientes: fotografiá la cara del envase donde aparece."
+        "No se ve la lista de ingredientes: fotografía la cara del envase donde aparece."
     ),
 }
 # Shown when the verdict is unknown but no specific cause was identified.
 _UNREADABLE_DEFAULT = (
-    "No pudimos leer la etiqueta. Asegurate de que la foto muestre la lista de "
+    "No pudimos leer la etiqueta. Asegúrate de que la foto muestre la lista de "
     "ingredientes completa, enfocada y con buena luz."
 )
 _UNREADABLE_REASONS = frozenset(_UNREADABLE_MESSAGES)

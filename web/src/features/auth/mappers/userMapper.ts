@@ -66,5 +66,7 @@ export function mapUserProfileToUser(
     freeMonthlyScanLimit: profile.free_monthly_scan_limit,
     // Older payloads omit it; never lock a user out on a missing field.
     hasPassword: profile.has_password ?? true,
+    // Same reason: never nag about an email whose state is unknown.
+    isEmailVerified: profile.is_email_verified ?? true,
   };
 }

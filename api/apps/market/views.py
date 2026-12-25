@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.market.models import BaseFood, MarketItem
+from apps.market.models import MarketItem
 from apps.market.serializers import (
     BaseFoodListResponseSerializer,
     BaseFoodSerializer,
@@ -14,7 +14,11 @@ from apps.market.serializers import (
     WeeklyMarketResponseSerializer,
     WeeklyMarketSerializer,
 )
-from apps.market.services import get_week_start, regenerate_weekly_market
+from apps.market.services import (
+    base_foods_for_user,
+    get_week_start,
+    regenerate_weekly_market,
+)
 
 
 @extend_schema_view(
@@ -49,7 +53,7 @@ class MarketViewSet(viewsets.ViewSet):
     @extend_schema(responses=BaseFoodListResponseSerializer)
     @action(detail=False, methods=["get"])
     def base(self, request):
-        foods = BaseFood.objects.filter(is_active=True)
+        foods = base_foods_for_user(request.user)
         serializer = BaseFoodSerializer(foods, many=True)
         return Response(
             {"data": serializer.data, "message": "Base food catalog retrieved."},

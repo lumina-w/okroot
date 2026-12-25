@@ -12,6 +12,7 @@ import {
 
 import { MainLayout } from "@/shared/layout/MainLayout";
 import { Header, Skeleton, Button, Alert } from "@/shared/ui";
+import { RecommendedRecipes } from "@/features/recipes/components/RecommendedRecipes";
 import { useRecipes } from "@/features/recipes/hooks/useRecipes";
 import { isApiError } from "@/shared/api";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
@@ -195,6 +196,10 @@ export default function RecetasPage() {
   };
 
   const noneActive = !mealType && !bajoIg && !favoritesOnly;
+
+  // `page` is always set; any other key is a filter.
+  const isBrowsingAll =
+    page === 1 && !query.trim() && Object.keys(filters).length === 1;
 
   return (
     <MainLayout>
@@ -382,6 +387,8 @@ export default function RecetasPage() {
             Mi lista
           </Link>
         </div>
+
+        {isBrowsingAll && <RecommendedRecipes />}
 
         <p className="m-0 font-body text-label-md text-fg-muted" aria-live="polite">
           {count} receta{count !== 1 ? "s" : ""}{" "}

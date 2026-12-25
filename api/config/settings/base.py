@@ -114,6 +114,8 @@ REST_FRAMEWORK = {
         "user": "1000/hour",
         # Per user on label scans, on top of "user": each one is a paid model call.
         "scan_analyze": "60/hour",
+        # Per user on confirmation emails (apps.users.views).
+        "confirmation_email": "5/hour",
         # Per Lúmina OS signing key on /internal/ (apps.commercial.views.InternalThrottle).
         "internal": "120/min",
         # Per client IP on the public catalog read at /api/v1/public/.
@@ -226,6 +228,9 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+# Emails are sent inside the request: a mail server that hangs must fail before
+# the Gunicorn worker times out.
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="OKroot <no-reply@okroot.co>")
 
 # Frontend URL the password reset email links to. The PWA reads ?uid & ?token

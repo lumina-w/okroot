@@ -141,15 +141,16 @@ export interface CreateMealEntryPayload {
 }
 
 export interface UpdateMealEntryPayload {
+  /** An omitted field is kept as is; null clears it. */
   mealType?: MealType;
   foodName?: string;
   quantity?: number;
   unit?: string;
   date?: string;
-  estimatedCalories?: number;
-  proteinG?: string;
-  carbsG?: string;
-  fatG?: string;
+  estimatedCalories?: number | null;
+  proteinG?: string | null;
+  carbsG?: string | null;
+  fatG?: string | null;
   fiberG?: string;
   recipe?: number;
   notes?: string;

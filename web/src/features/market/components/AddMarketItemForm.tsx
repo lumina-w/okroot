@@ -2,14 +2,27 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import { Button, Input } from "@/shared/ui";
+import { findBaseFood, suggestFoods } from "@/features/market/lib/foodSuggestions";
+import type {
+  AddMarketItemPayload,
+  BaseFood,
+} from "@/features/market/types/market";
 
 interface AddMarketItemFormProps {
-  onAdd: (name: string) => Promise<void>;
+  onAdd: (item: AddMarketItemPayload) => Promise<void>;
+  baseFoods?: BaseFood[];
+  /** Names already in the market, never suggested again. */
+  existingNames?: string[];
 }
 
-export function AddMarketItemForm({ onAdd }: AddMarketItemFormProps) {
+export function AddMarketItemForm({
+  onAdd,
+  baseFoods = [],
+  existingNames = [],
+}: AddMarketItemFormProps) {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const suggestions = suggestFoods(baseFoods, existingNames, name);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -17,7 +30,8 @@ export function AddMarketItemForm({ onAdd }: AddMarketItemFormProps) {
     if (!trimmed) return;
     setLoading(true);
     try {
-      await onAdd(trimmed);
+      const unit = findBaseFood(baseFoods, trimmed)?.defaultUnit;
+      await onAdd({ name: trimmed, ...(unit ? { unit } : {}) });
       setName("");
     } finally {
       setLoading(false);
@@ -37,7 +51,26 @@ export function AddMarketItemForm({ onAdd }: AddMarketItemFormProps) {
         placeholder="Nombre del producto"
         value={name}
         onChange={(e) => setName(e.target.value)}
+        autoComplete="off"
       />
+      {suggestions.length > 0 && (
+        <div
+          role="group"
+          aria-label="Sugerencias"
+          className="flex flex-wrap gap-2"
+        >
+          {suggestions.map((food) => (
+            <Button
+              key={food.id}
+              variant="secondary"
+              fullWidth={false}
+              onClick={() => setName(food.name)}
+            >
+              {food.name}
+            </Button>
+          ))}
+        </div>
+      )}
       <Button
         type="submit"
         variant="secondary"

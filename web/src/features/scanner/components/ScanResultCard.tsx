@@ -14,14 +14,10 @@ import {
   formatScanRiskSummary,
   resolveIngredientDetails,
 } from "@/features/scanner/lib/ingredientExplanations";
+import { scanSummary } from "@/features/scanner/lib/scanSummary";
+import { scanConfirmation, scanToMeal } from "@/shared/hooks/scanMeal";
+import { AddToDiary } from "@/shared/ui/organisms/AddToDiary";
 import type { ScanResultDomain } from "@/features/scanner/types/scanner";
-
-/**
- * Shown when the verdict is `unknown` but the backend didn't return a concrete
- * reason. Always give the user actionable causes instead of a dead-end label.
- */
-const UNKNOWN_FALLBACK =
-  "No pudimos leer la etiqueta con claridad. Suele pasar por foto borrosa, poca luz, reflejos sobre el envase o texto cortado. Vuelve a intentar enfocando la lista de ingredientes con buena iluminación.";
 
 interface ScanResultCardProps {
   result: ScanResultDomain;
@@ -37,9 +33,7 @@ export function ScanResultCard({
 }: ScanResultCardProps) {
   const cfg = getVerdictTheme(result.verdict);
   const rows = buildConditionRows(result, conditions);
-  const summary =
-    result.analysisText?.trim() ||
-    (result.verdict === "unknown" ? UNKNOWN_FALLBACK : "");
+  const summary = scanSummary(result);
   const ingredientExplanations = resolveIngredientDetails(result);
 
   return (
@@ -147,6 +141,15 @@ export function ScanResultCard({
         />
 
         <MacrosGrid macros={result.macros} />
+
+        {result.macros && (
+          <AddToDiary
+            key={result.id}
+            variant="secondary"
+            meal={scanToMeal(result.productName, result.macros)}
+            confirmation={scanConfirmation(result.verdict)}
+          />
+        )}
 
         <Button
           variant="primary"

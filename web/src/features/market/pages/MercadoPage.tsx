@@ -8,7 +8,10 @@ import { useMarket } from "@/features/market/hooks/useMarket";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { MarketItemCard } from "@/features/market/components/MarketItemCard";
 import { AddMarketItemForm } from "@/features/market/components/AddMarketItemForm";
-import type { MarketItem } from "@/features/market/types/market";
+import type {
+  AddMarketItemPayload,
+  MarketItem,
+} from "@/features/market/types/market";
 
 function groupByCategory(items: MarketItem[]): Record<string, MarketItem[]> {
   const groups: Record<string, MarketItem[]> = {};
@@ -24,6 +27,7 @@ export default function MercadoPage() {
   usePageTitle("Mercado");
   const {
     market,
+    baseFoods,
     isLoading,
     error,
     regenerate,
@@ -66,10 +70,10 @@ export default function MercadoPage() {
     }
   };
 
-  const handleAdd = async (name: string) => {
+  const handleAdd = async (item: AddMarketItemPayload) => {
     setActionError(null);
     try {
-      await addItem({ name });
+      await addItem(item);
     } catch (err) {
       setActionError(formatApiError(err, "No se pudo agregar el producto."));
     }
@@ -188,7 +192,11 @@ export default function MercadoPage() {
           ))
         )}
 
-        <AddMarketItemForm onAdd={handleAdd} />
+        <AddMarketItemForm
+          onAdd={handleAdd}
+          baseFoods={baseFoods}
+          existingNames={items.map((i) => i.name)}
+        />
       </div>
 
       <ConfirmSheet

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ScanResultCard } from "@/features/scanner/components/ScanResultCard";
 import type { ScanResultDomain } from "@/features/scanner/types/scanner";
@@ -70,14 +71,26 @@ describe("ScanResultCard", () => {
 
   it("renders macros via MacrosGrid when present", () => {
     render(
-      <ScanResultCard
-        result={makeResult({
-          macros: { kcal: 120, protein: 3, carbs: 20, fat: 2 },
-        })}
-        onRescan={vi.fn()}
-      />,
+      <QueryClientProvider client={new QueryClient()}>
+        <ScanResultCard
+          result={makeResult({
+            macros: { kcal: 120, protein: 3, carbs: 20, fat: 2 },
+          })}
+          onRescan={vi.fn()}
+        />
+      </QueryClientProvider>,
     );
     expect(screen.getByLabelText("Macros estimados")).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Agregar al diario" }),
+    ).toBeDefined();
+  });
+
+  it("does not offer the diary without macros", () => {
+    render(<ScanResultCard result={makeResult()} onRescan={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: "Agregar al diario" }),
+    ).toBeNull();
   });
 
   it("renders hidden ingredients and suggested complements", () => {

@@ -26,19 +26,20 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/register/` | Public | Register. Returns `{access, refresh, user}` |
+| POST | `/register/` | Public | Register. Returns `{access, refresh, user}`, also when the confirmation email could not be sent |
 | POST | `/confirm-email/` | Public | Confirm email with `{uid, token}` |
+| POST | `/resend-confirmation/` | Yes | Send the confirmation link again. Empty body. 200 `{sent}` (`false` when the email is already verified); 502 if the email could not be sent; 429 past 5 confirmation emails per hour |
 | POST | `/login/` | Public | Login. Returns `{access, refresh, user, account_reactivated}` (`account_reactivated` is true when the sign-in cancelled a pending deletion; Google and Apple return it too) |
 | POST | `/google/` | Public | Verify `{credential}` from Google (web or native client) and return `{access, refresh, user}` |
 | POST | `/apple/` | Public | Verify `{identity_token, nonce, name?, authorization_code?}` from Sign in with Apple and return `{access, refresh, user}`. `authorization_code` is exchanged for an Apple refresh token (stored encrypted) so the grant can be revoked when the account is deleted. `nonce` is the raw nonce the client generated; the token must carry it or its SHA-256 hex. Users are matched by Apple `sub`, then by verified email on first sign-in. |
 | POST | `/refresh/` | Public | Refresh access token. Body: `{refresh}` |
 | POST | `/logout/` | Yes | Blacklist refresh token. Body: `{refresh}` |
-| POST | `/password-reset/` | Public | Request reset email. Body: `{email}` |
+| POST | `/password-reset/` | Public | Request reset email. Body: `{email}`. Same 200 whether or not the account exists or the email could be sent |
 | POST | `/password-reset-confirm/` | Public | Apply reset. Body: `{uid, token, new_password}` |
 | GET | `/me/` | Yes | Current user profile. `has_password` is false for Google/Apple accounts that have not set one. `macro_targets` is `{protein_g, carbs_g, fat_g}` (daily grams), or `null` without a weight or a calorie target; every response that returns the user carries it |
 | POST | `/set-password/` | Yes | First password for a Google/Apple account. Body: `{password}`. 409 if the account already has one |
 | POST | `/delete-account/` | Yes | Schedule deletion. Body: `{password}`. 202 `{deletion_scheduled_for}`; 403 wrong password; 503 if the Stripe renewal could not be cancelled. Ends every session; signing in again before the date cancels it |
-| PATCH | `/profile/` | Yes | Update profile (recalculates TDEE if needed) |
+| PATCH | `/profile/` | Yes | Update profile (recalculates TDEE if needed). A new `email` resets `is_email_verified` to `false` and sends a confirmation to the new address; the update succeeds even if that email fails, and past 5 confirmation emails per hour none is sent |
 | POST | `/onboarding/` | Yes | Complete nutritional onboarding |
 | GET | `/triggers/` | Yes | List user triggers |
 | POST | `/triggers/` | Yes | Create trigger. Body: `{ingredient_name, condition, notes?}` |

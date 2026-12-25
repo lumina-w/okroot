@@ -92,11 +92,13 @@ describe("marketMapper", () => {
         id: 1,
         name: "Plátano",
         category: "fruit",
+        default_unit: "unidad",
       };
       const food = mapBaseFood(backend);
       expect(food.id).toBe(1);
       expect(food.name).toBe("Plátano");
       expect(food.category).toBe("fruit");
+      expect(food.defaultUnit).toBe("unidad");
     });
 
     it("coalesces null category", () => {

@@ -63,7 +63,12 @@ function statusToMessage(status: number, fallback?: string): string {
   return fallback ?? "Ocurrió un error inesperado.";
 }
 
-function buildApiError(status: number, body: unknown): ApiError {
+/** `message` prefers the envelope's `error`; this keeps its `detail` text too. */
+interface DetailedApiError extends ApiError {
+  detail?: string;
+}
+
+function buildApiError(status: number, body: unknown): DetailedApiError {
   const normalized = normalizeError(body, status);
   const code: ApiErrorCode | string =
     normalized.code && normalized.code !== "unknown_error"
@@ -99,7 +104,24 @@ function buildApiError(status: number, body: unknown): ApiError {
       ? statusToMessage(status)
       : normalized.message;
 
-  return { status, code, message, fields, field: normalized.field };
+  const rawDetail =
+    body && typeof body === "object" && "detail" in body
+      ? body.detail
+      : undefined;
+
+  return {
+    status,
+    code,
+    message,
+    fields,
+    field: normalized.field,
+    ...(typeof rawDetail === "string" ? { detail: rawDetail } : {}),
+  };
+}
+
+/** The `detail` text of an API error, when the backend sent one. */
+export function apiErrorDetail(err: unknown): string | undefined {
+  return isApiError(err) ? (err as DetailedApiError).detail : undefined;
 }
 
 export function isApiError(err: unknown): err is ApiError {

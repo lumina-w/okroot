@@ -24,6 +24,7 @@ type Listener = (summary: SyncSummary) => void;
 
 export class SyncManager {
   private isRunning = false;
+  private currentRun: Promise<SyncSummary> | null = null;
   private listeners = new Set<Listener>();
   private retryTimers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -41,6 +42,27 @@ export class SyncManager {
     if (this.isRunning) {
       return { syncedCount: 0, failedCount: 0, retryScheduledCount: 0 };
     }
+    this.currentRun = this.drain();
+    return this.currentRun;
+  }
+
+  /**
+   * Like {@link syncAll}, but never skipped: a drain already running may have
+   * read the queue before the caller's ops were stored, so wait for it and
+   * drain again.
+   */
+  async syncAfterCurrent(): Promise<SyncSummary> {
+    while (this.isRunning) {
+      try {
+        await this.currentRun;
+      } catch {
+        /* that failure belongs to whoever started the run */
+      }
+    }
+    return this.syncAll();
+  }
+
+  private async drain(): Promise<SyncSummary> {
     this.isRunning = true;
     syncStatusActions.setSyncing(true);
     const summary: SyncSummary = {

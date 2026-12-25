@@ -48,6 +48,7 @@ export interface BaseFood {
   id: number;
   name: string;
   category?: string | null;
+  defaultUnit?: string;
 }
 
 export interface AddMarketItemPayload {

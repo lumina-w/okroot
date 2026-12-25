@@ -1,4 +1,9 @@
-import type { Recipe, RecipeBackend } from "@/features/recipes/types/recipes";
+import type {
+  Recipe,
+  RecipeBackend,
+  RecipeRecommendation,
+  RecipeRecommendationBackend,
+} from "@/features/recipes/types/recipes";
 
 export function mapRecipe(b: RecipeBackend): Recipe {
   return {
@@ -22,5 +27,17 @@ export function mapRecipe(b: RecipeBackend): Recipe {
     imageUrl: b.image_url ?? null,
     requiresSpecialtyIngredients: b.requires_specialty_ingredients,
     isFavorited: b.is_favorited,
+  };
+}
+
+export function mapRecommendation(
+  b: RecipeRecommendationBackend,
+): RecipeRecommendation {
+  return {
+    id: b.id,
+    name: b.name,
+    prepTimeMin: b.prep_time_min,
+    calories: b.macros.calories,
+    proteinG: b.macros.protein_g,
   };
 }

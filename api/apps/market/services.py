@@ -18,7 +18,7 @@ def get_week_start(reference_date=None):
     return reference_date - timedelta(days=reference_date.weekday())
 
 
-def _base_foods_for_user(user):
+def base_foods_for_user(user):
     qs = BaseFood.objects.filter(is_active=True)
     if user.is_celiaca:
         qs = qs.filter(is_sin_tacc=True)
@@ -52,7 +52,7 @@ def regenerate_weekly_market(user, force: bool = False) -> WeeklyMarket:
 
     market.items.all().delete()
 
-    for base_food in _base_foods_for_user(user):
+    for base_food in base_foods_for_user(user):
         MarketItem.objects.create(
             market=market,
             base_food=base_food,

@@ -1,6 +1,7 @@
 export {
   request,
   configureApiAuth,
+  apiErrorDetail,
   isApiError,
   unwrapData,
   API_BASE_URL,

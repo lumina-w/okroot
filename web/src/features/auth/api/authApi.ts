@@ -18,6 +18,7 @@ import type {
   RefreshPayload,
   RefreshResponse,
   RegisterPayload,
+  ResendConfirmationResult,
   SetPasswordPayload,
   User,
   UserProfile,
@@ -113,6 +114,13 @@ export const authApi = {
       body: payload,
       skipAuth: true,
     });
+  },
+
+  /** POST /auth/resend-confirmation/: a new confirmation link for the session user. */
+  resendConfirmation(): Promise<ResendConfirmationResult> {
+    return request<unknown>(apiRoutes.auth.resendConfirmation, {
+      method: "POST",
+    }).then((r) => unwrapData<ResendConfirmationResult>(r));
   },
 
   /** GET /auth/me/ → canonical profile, mapped to the camelCase User shape. */

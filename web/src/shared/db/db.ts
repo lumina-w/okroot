@@ -149,11 +149,14 @@ export async function removeFavoriteFromCache(recipeId: number): Promise<void> {
 
 /* ── Pending ops queue (offline sync) ───────────────────────── */
 
-export async function savePendingOp(
-  op: Omit<PendingOp, "id" | "createdAt" | "status" | "retryCount"> &
-    Partial<Pick<PendingOp, "status" | "retryCount">>,
-): Promise<number> {
-  const row: PendingOp = {
+type NewPendingOp = Omit<
+  PendingOp,
+  "id" | "createdAt" | "status" | "retryCount"
+> &
+  Partial<Pick<PendingOp, "status" | "retryCount">>;
+
+function toPendingRow(op: NewPendingOp): PendingOp {
+  return {
     idempotencyKey: op.idempotencyKey,
     type: op.type,
     endpoint: op.endpoint,
@@ -165,7 +168,24 @@ export async function savePendingOp(
     resultId: null,
     error: null,
   };
-  return (await db.pending_ops.add(row)) as number;
+}
+
+export async function savePendingOp(op: NewPendingOp): Promise<number> {
+  return (await db.pending_ops.add(toPendingRow(op))) as number;
+}
+
+/** Queues several ops in one transaction: all of them or none. */
+export async function savePendingOps(ops: NewPendingOp[]): Promise<void> {
+  await db.pending_ops.bulkAdd(ops.map(toPendingRow));
+}
+
+export async function getPendingOpsByKeys(
+  idempotencyKeys: string[],
+): Promise<PendingOp[]> {
+  return db.pending_ops
+    .where("idempotencyKey")
+    .anyOf(idempotencyKeys)
+    .toArray();
 }
 
 export async function getPendingOps(

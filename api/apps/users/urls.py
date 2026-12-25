@@ -10,6 +10,11 @@ urlpatterns = [
         views.ConfirmEmailView.as_view(),
         name="auth-confirm-email",
     ),
+    path(
+        "resend-confirmation/",
+        views.ResendConfirmationView.as_view(),
+        name="auth-resend-confirmation",
+    ),
     path("login/", views.LoginView.as_view(), name="auth-login"),
     path("google/", views.GoogleAuthView.as_view(), name="auth-google"),
     path("apple/", views.AppleAuthView.as_view(), name="auth-apple"),

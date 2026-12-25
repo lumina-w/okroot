@@ -36,6 +36,7 @@ export function mapBaseFood(b: BaseFoodBackend): BaseFood {
     id: b.id,
     name: b.name,
     category: b.category ?? null,
+    defaultUnit: b.default_unit || undefined,
   };
 }
 

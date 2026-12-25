@@ -5,6 +5,7 @@ import { Check, LogIn, X } from "lucide-react";
 import { Button } from "@/shared/ui";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { authApi } from "@/features/auth/api/authApi";
+import { useRefreshUser } from "@/features/auth/hooks/useRefreshUser";
 
 type ConfirmationState = "loading" | "success" | "error";
 
@@ -12,6 +13,7 @@ export default function ConfirmEmailPage() {
   usePageTitle("Confirmar email");
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const refreshUser = useRefreshUser();
   const [state, setState] = useState<ConfirmationState>("loading");
 
   useEffect(() => {
@@ -24,9 +26,13 @@ export default function ConfirmEmailPage() {
 
     void authApi
       .confirmEmail({ uid, token })
-      .then(() => setState("success"))
+      .then(() => {
+        setState("success");
+        // The email is confirmed even if this refresh fails.
+        refreshUser().catch(() => undefined);
+      })
       .catch(() => setState("error"));
-  }, [params]);
+  }, [params, refreshUser]);
 
   const success = state === "success";
   const loading = state === "loading";

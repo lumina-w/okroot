@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import type { PropsWithChildren } from "react";
 
-import { useDiary } from "@/features/diary/hooks/useDiary";
+import { useDiary, useDiaryWeek } from "@/features/diary/hooks/useDiary";
 import { initAuthBridge } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";
@@ -115,6 +115,26 @@ describe("useDiary", () => {
       await result.current.deleteMeal(101);
     });
     expect(deleteCalls).toBe(1);
+  });
+
+  it("updateMeal refreshes the week summary", async () => {
+    let weekCalls = 0;
+    server.use(
+      http.get(`${API_BASE_URL}/diary/week/`, () => {
+        weekCalls += 1;
+        return HttpResponse.json({ data: { days: [] } });
+      }),
+    );
+    const { result } = renderHook(
+      () => ({ diary: useDiary("2026-05-19"), week: useDiaryWeek() }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(weekCalls).toBe(1));
+
+    await act(async () => {
+      await result.current.diary.updateMeal(101, { estimatedCalories: 300 });
+    });
+    await waitFor(() => expect(weekCalls).toBe(2));
   });
 
   it("surfaces 401 as error", async () => {

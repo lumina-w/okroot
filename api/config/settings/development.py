@@ -42,6 +42,7 @@ REST_FRAMEWORK = {
         "internal": "10000/min",
         "public_catalog": "10000/min",
         "scan_analyze": "10000/min",
+        "confirmation_email": "10000/min",
     },
 }
 

@@ -174,7 +174,7 @@ Iconos por superficie: Escáner `ScanLine` · Diario `BookOpen` · Recetas `Chef
 
 ## 8. Componentes
 
-Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@okroot/ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `VerdictCard` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
+Cada entrada indica el componente que lo implementa. Los componentes viven en el paquete `@okroot/ui` (`ui/src/` en la raíz del monorepo), salvo `BackButton`, `BottomNav`, `AddToDiary` y `MealAccordion`, que siguen en `web/src/shared/ui` porque dependen del router, del estado o de tipos de la app; las pantallas importan todos desde `@/shared/ui`.
 
 ### Button (`shared/ui/Button.tsx`)
 - **Tamaños:** `md` = alto 52 (acciones en línea), `lg` = alto 56 (CTA de pantalla).
@@ -212,16 +212,19 @@ Contenedor píldora blanco con borde. El segmento activo es `fg` con texto blanc
 Píldora con borde `border`, alto 36: `−` · número (Bricolage 15/700) · `+`. Se usa para la cantidad en "Mi lista".
 
 ### Checkbox (`shared/ui/Checkbox.tsx`)
-Caja de 24 con radio 8 sobre un `<input type="checkbox">` real (accesible). Sin marcar: borde `border-strong`. Marcado: relleno `#9433EA` + check blanco. Se usa en las listas de compras. Mercado usa un botón propio de 26 con la misma apariencia.
+Caja de 24 con radio 8 sobre un `<input type="checkbox">` real (accesible). Sin marcar: borde `border-strong`. Marcado: relleno `#9433EA` + check blanco. Se usa en las listas de compras y en Perfil ("Prefiero recetas con ingredientes locales"). Mercado usa un botón propio de 26 con la misma apariencia.
 
-### VerdictCard / ScanResultCard (`shared/ui/VerdictCard.tsx`, `scanner/components/ScanResultCard.tsx`)
+### ScanResultCard (`scanner/components/ScanResultCard.tsx`)
 Radio 28, sombra destacada, entra con la animación del veredicto. Estructura:
 1. **Cabecera** con el fondo del estado: eyebrow (color del estado), nombre del producto (Bricolage 26/800), resumen y, a la derecha, el número grande (Sí/No/Ojo).
 2. **Filas por condición activa del usuario:** marca circular de 30 (✓ ! ✕) + condición + detalle. La lógica vive en `scanner/lib/conditionRows.ts` y cruza `user.isCeliaca|isDiabetica|isLactosa` con `triggeredConditions` y `riskLevel`. El detalle es genérico porque el backend no entrega texto por condición.
 3. "Lo que encontró la IA": chips con `hiddenIngredients`.
 4. Grilla de 4 macros (tiles `canvas`, radio 16).
-5. Acciones: "Nuevo escaneo" (primary). "Guardar al diario" solo en `VerdictCard`, que hoy no se usa en pantallas.
+5. Acciones: "Agregar al diario" (`AddToDiary`, secondary, solo si hay macros) y "Nuevo escaneo" (primary).
 6. Disclaimer (12, `fg-subtle`).
+
+### AddToDiary (`shared/ui/organisms/AddToDiary.tsx`)
+Botón `lg` "Agregar al diario" que abre un `Sheet` con las cuatro comidas como `Button` (la sugerida en primary). Con veredicto "no", "caution" o "unknown" pide confirmación antes con `ConfirmSheet`. Al guardar se reemplaza por un `Alert` success. Se usa en el detalle de receta, el resultado del escáner y el detalle de escaneo.
 
 ### Captura del escáner (`scanner/components/ScannerEmptyState.tsx`)
 Zona de 220px con fondo `accent-subtle`, borde punteado `2px border-accent` y esquinas de visor en `#9433EA`. Al centro, un botón circular de cámara de 64 con sombra CTA. Debajo van "Tomar foto" (primary) y "Subir imagen" (secondary) en fila, la línea `.jpg, .png o .webp · máx. 5MB` y la barra de cuota del plan (valores del backend).
@@ -245,7 +248,7 @@ Barra `fg` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora 
 Banner `fg` con punto `warning-fill` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos (con reintento) y sincronizado usan el mismo contenedor.
 
 ### MealAccordion (`shared/ui/MealAccordion.tsx`)
-Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta` y un chevron que rota 200ms. Cada ítem muestra un punto de estado, nombre, línea de macros (`P 8 g · C 41 g`) y papelera (44). Termina con "Agregar alimento" (soft).
+Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta` (solo las kcal si no hay meta) y un chevron que rota 200ms. Cada ítem muestra un punto de estado, nombre, línea de macros (`P 8 g · C 41 g`), lápiz de editar (44) y papelera (44). Termina con "Agregar alimento" (soft).
 
 ### Sheet (`shared/ui/Sheet.tsx`) y DatePickerModal (`shared/ui/organisms/DatePickerModal.tsx`)
 Fondo `canvas`, radio superior 16 (`rounded-t-control`), handle de 40×5, overlay `rgba(20,20,20,.35)`. Padding 12/20/34 y gap 16 entre bloques. El título es Bricolage 24/800 y el botón de cerrar un cuadrado redondeado de 40 (`rounded-control`). `DatePickerModal` construye sobre `Sheet` el selector reusable de fechas (con trigger estilo `Input` + icono de calendario en tile `accent-subtle`, navegación de mes/año, grilla de calendario con día activo en `action` y acciones "Hoy" / "Limpiar" / "Aplicar fecha") y reemplaza los `<input type="date">` nativos en Perfil y Diario.
@@ -257,10 +260,22 @@ Card flotante blanca, radio 28, a 16px de los lados y sobre la nav. Contiene ico
 Botones de ancho completo con el mismo diseño base que `Button size="lg"` (`h-14`, `rounded-control`, `text-body-lg font-semibold`). **Google:** renderiza `Button variant="secondary" size="lg"` con el logo "G" de 18 y "Continuar con Google" tanto en web (con el iframe oficial de Google Identity Services superpuesto de forma transparente para conservar el flujo de credencial ID token) como en la app nativa. **Apple:** solo en la app iOS, encima del de Google; botón negro `#000` con texto blanco, logo de Apple de 16×18 y "Continuar con Apple" (estilo negro de las Human Interface Guidelines de Apple).
 
 ### Toast (`shared/ui/Toast.tsx`)
-Píldora `fg`, texto 14/500, centrada sobre la nav. Dura 2,2 s. Un solo estilo (la prop `variant` se conserva por compatibilidad).
+Píldora `fg`, texto 14/500, centrada sobre la nav. Dura 2,2 s, salvo el aviso de cuenta reactivada (8 s). Un solo estilo (la prop `variant` se conserva por compatibilidad).
 
 ### Listas con checkbox (Mercado, Lista de compras, Mi lista)
-Filas dentro de un card, divididas con `subtle`. Marcado: relleno `#9433EA` + check blanco, y el texto tachado en `border-strong`.
+Filas dentro de un card, divididas con `subtle`. Marcado: relleno `#9433EA` + check blanco, y el texto tachado en `border-strong`. En la lista de compras de recetas marcar es solo una selección para "Agregar a mi lista": no se guarda ni tacha el texto.
+
+### EmailConfirmationNotice (`auth/components/EmailConfirmationNotice.tsx`)
+Aviso en Perfil, bajo el card de cabecera y sobre los tabs. Solo aparece cuando el correo está sin confirmar y no bloquea el uso de la app. `Alert` info + `Button` secondary "Reenviar correo" (icono `MailCheck`). Estados: enviando, enviado y ya confirmado (`Alert` success), y error (`Alert` destructive, con el botón disponible para reintentar).
+
+### AccountReactivatedToast (`auth/components/AccountReactivatedToast.tsx`)
+`Toast` success de 8 s, montado en `App.tsx` para que sobreviva a las redirecciones tras iniciar sesión. Aparece cuando el inicio de sesión cancela una eliminación pendiente: "Cancelamos la eliminación de tu cuenta. Si tenías Pro, la renovación sigue cancelada."
+
+### RecommendedRecipes (`recipes/components/RecommendedRecipes.tsx`)
+Bloque "Para ti" en Recetas, sobre el contador. Scroll horizontal de `Card` de 224 de ancho con nombre, "min · kcal · g prot" y `Button` secondary "Ver receta". Solo en la primera página y sin búsqueda ni filtros. Se oculta mientras carga, si falla o si no hay resultados.
+
+### Sugerencias de alimentos (`market/components/AddMarketItemForm.tsx`)
+Mientras se escribe en Mercado, hasta 5 `Button` secondary bajo el campo (grupo "Sugerencias"), sin los alimentos que ya están en la lista. Elegir uno completa el nombre; la unidad del catálogo se agrega al enviar. También se puede escribir un alimento libre.
 
 ### Gráficos (Insights)
 Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `accent-muted` con borde violeta. La línea de meta es punteada, `1.5px border-accent`. En carga glucémica: baja `#047857`, media `#B8863A`, alta `#B23B3B`.
@@ -290,18 +305,18 @@ Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `accent-mute
 | Confirmar correo | `/confirm-email` | `features/auth/pages/ConfirmEmailPage.tsx` |
 | Crear contraseña (obligatoria para cuentas Google/Apple sin contraseña) | `/set-password` | `features/auth/pages/SetPasswordPage.tsx` |
 | Onboarding (4 pasos) | `/onboarding` | `features/auth/pages/OnboardingPage.tsx` |
-| Perfil (+ sheet "Eliminar cuenta") | `/profile` | `features/auth/pages/ProfilePage.tsx`, `components/DeleteAccountSection.tsx` |
+| Perfil (+ sheet "Eliminar cuenta") | `/profile` | `features/auth/pages/ProfilePage.tsx`, `components/DeleteAccountSection.tsx`, `components/EmailConfirmationNotice.tsx` |
 | Escáner (idle / carga / resultado / límite) | `/scanner` | `features/scanner/pages/ScannerPage.tsx` + `components/*` |
 | Historial | `/scanner/history` | `features/scanner/pages/ScanHistoryPage.tsx` |
 | Detalle de escaneo | `/scanner/history/:id` | `features/scanner/pages/ScanDetailPage.tsx` |
 | Diario + sheet (historial/manual) | `/diary` | `features/diary/pages/DiarioPage.tsx`, `components/AddFoodSheet.tsx` |
-| Recetas | `/recipes` | `features/recipes/pages/RecetasPage.tsx` |
+| Recetas | `/recipes` | `features/recipes/pages/RecetasPage.tsx`, `components/RecommendedRecipes.tsx` |
 | Detalle de receta | `/recipes/:id` | `features/recipes/pages/RecetaDetailPage.tsx` |
 | Lista de compras (favoritas) | `/recipes/shopping-list` | `features/shopping/pages/ShoppingListPage.tsx` |
 | Mi lista | `/shopping-list` | `features/shopping/pages/ShoppingList.tsx` |
 | Subir CSV | `/shopping-list/upload` | `features/shopping/pages/ShoppingListUpload.tsx` |
 | Insights | `/insights` | `features/insights/pages/InsightsPage.tsx` + widgets |
-| Mercado (Pro) | `/market` | `features/market/pages/MercadoPage.tsx` |
+| Mercado (Pro) | `/market` | `features/market/pages/MercadoPage.tsx`, `components/AddMarketItemForm.tsx` |
 | Pro / Upgrade | `/upgrade` | `features/payments/pages/Upgrade.tsx`, `components/PricingCards.tsx` |
 | Pago exitoso | `/payments/success` | `features/payments/pages/PaymentSuccess.tsx`; muestra la navegación inferior con sesión iniciada |
 | Pago fallido | `/payments/error` | `features/payments/pages/PaymentError.tsx` |
@@ -334,6 +349,8 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-12-25 | Perfil: aviso para confirmar el correo con "Reenviar correo", preferencia de ingredientes locales y altura en metros con dos decimales. Toast de cuenta reactivada. Recetas: bloque "Para ti". Mercado: sugerencias de alimentos al agregar |
+| 2.0 | 2026-12-25 | `AddToDiary` reemplaza a `VerdictCard` (eliminado, no se usaba). Editar comidas en el Diario, metas del usuario en vez de valores fijos y selección en la lista de compras de recetas |
 | 2.0 | 2026-11-27 | Reorganización de `src/shared/ui/` en `atoms/`, `molecules/` y `organisms/` (manteniendo el barrel `index.ts`), organismo `BarChart` compartido para `WeeklyChart` y `GlycemicWidget`, unificación de estilos de veredicto en `shared/lib/verdictTheme.ts`, migración de `UpgradePrompt` sobre `Sheet` y eliminación de alias/tokens legados de Root v1.0 |
 | 2.0 | 2026-11-17 | Pantalla "Crea tu contraseña." (layout de login: BrandMark, título auth, dos `PasswordInput`, CTA lg con flecha, "Cerrar sesión" ghost). Perfil: botón `danger-outline` "Eliminar cuenta" bajo "Cerrar sesión", que abre un `Sheet` con lo que se borra, los 30 días de gracia, la renovación de Pro, contraseña y CTA `danger-outline`. Login: `Alert` info con la fecha de eliminación |
 | 2.0 | 2026-11-17 | App nativa (Capacitor): botón "Continuar con Apple" en iOS, botón propio de Google en la app, sin tab Pro, sin ProBanner, modal de límite sin CTA de compra y footer de login sin "Sin App Store" |
@@ -352,10 +369,9 @@ Por regla, la migración es solo de UI: no cambia lógica, hooks ni integracione
 - **Insights:** el gráfico usa solo calorías (sin línea de proteína) y se mantienen las 6 tarjetas de datos del backend; no hay tarjeta de escaneos.
 - **Diario:** se conservan el selector de fecha ("Otra fecha"), los campos de piel y notas, y los resúmenes semanales de glucosa, aunque el diseño no los muestra. El card de calorías ya no cambia de color al superar la meta.
 - **Recetas:** "Bajo IG" y "Favoritos" pasaron a chips; se conservan Dificultad, Tiempo, Proteína y "Solo locales" en "Más filtros". Sin botón "Ver receta completa" (se abre desde la imagen o el título).
-- **Mercado:** sin chips de categoría al agregar (la API solo recibe el nombre).
+- **Mercado:** sin chips de categoría al agregar (la API no recibe la categoría). En su lugar hay sugerencias del catálogo mientras se escribe.
 - **Mi lista:** la cantidad usa `Stepper` de ±1 (antes admitía decimales).
 - **Auth:** sin "Reenviar enlace" en "Revisa tu correo." (implicaría una llamada nueva a la API).
-- **Perfil:** se conservan Objetivo, Datos físicos (con toggles de unidad), Nivel de actividad y "Guardar cambios".
+- **Perfil:** se conservan Objetivo, Datos físicos (con toggles de unidad), Nivel de actividad y "Guardar cambios". Se agregan el aviso de correo sin confirmar y la preferencia de ingredientes locales.
 - **Historial:** el contador de "Escáner · N" es el de escaneos cargados.
-- **Resultado del escáner:** sin "Guardar al diario" (no existía antes en la pantalla).
 - **App nativa:** Pro se vende solo en la web. En iOS/Android no se muestran precios, checkout ni llamados a mejorar (tab Pro, ProBanner, botón "Mejorar a Pro" del escáner y CTA del modal de límite); `/upgrade` y `/payments/*` redirigen a `/scanner`.

@@ -71,6 +71,14 @@ describe("mapUserProfileToUser", () => {
     expect(u.macroTargets).toBeNull();
   });
 
+  it("treats a missing is_email_verified as verified", () => {
+    expect(mapUserProfileToUser(sample).isEmailVerified).toBe(true);
+    expect(
+      mapUserProfileToUser({ ...sample, is_email_verified: false })
+        .isEmailVerified,
+    ).toBe(false);
+  });
+
   it("parses date_joined into Date", () => {
     const u = mapUserProfileToUser(sample);
     expect(u.dateJoined).toBeInstanceOf(Date);

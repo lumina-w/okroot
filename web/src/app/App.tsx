@@ -8,6 +8,7 @@ import { syncService } from "@/shared/sync/syncService";
 import { useSyncReconciliation } from "@/shared/sync/useSyncReconciliation";
 import { useSubscription } from "@/features/payments/hooks/useSubscription";
 
+import { AccountReactivatedToast } from "@/features/auth/components/AccountReactivatedToast";
 import { authRoutes } from "@/features/auth/routes";
 import { scannerRoutes } from "@/features/scanner/routes";
 import { diaryRoutes } from "@/features/diary/routes";
@@ -64,6 +65,7 @@ export default function App() {
   return (
     <>
       <GlobalLoader />
+      <AccountReactivatedToast />
       <Suspense fallback={<BrandLoader />}>{element}</Suspense>
     </>
   );

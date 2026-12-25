@@ -73,6 +73,7 @@ export default function DiarioPage() {
 
   const [sheetSlot, setSheetSlot] = useState<MealSlot | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<MealEntry | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
     id: number;
     name: string;
@@ -102,7 +103,16 @@ export default function DiarioPage() {
   }, [entries]);
 
   const handleAdd = (slot: MealSlot) => {
+    setEditing(null);
     setSheetSlot(slot);
+    setSheetOpen(true);
+  };
+
+  const handleEdit = (uiId: string) => {
+    const entry = entries.find((e) => String(e.id) === uiId);
+    if (!entry) return;
+    setEditing(entry);
+    setSheetSlot(mealSlotFromType(entry.mealType));
     setSheetOpen(true);
   };
 
@@ -315,6 +325,7 @@ export default function DiarioPage() {
               kcalGoal={mealGoals?.[slot] ?? null}
               items={entriesBySlot[slot]}
               onAdd={() => handleAdd(slot)}
+              onEdit={handleEdit}
               onRemove={handleRemove}
             />
           ))}
@@ -335,6 +346,7 @@ export default function DiarioPage() {
             MEALS.find((m) => m.slot === sheetSlot)?.label ?? sheetSlot
           }
           date={selectedDate}
+          entry={editing ?? undefined}
         />
       )}
 

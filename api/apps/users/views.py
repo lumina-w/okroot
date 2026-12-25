@@ -5,6 +5,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -29,6 +31,7 @@ from apps.users.serializers import (
     PasswordResetRequestSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    ResendConfirmationResponseSerializer,
     SetPasswordSerializer,
     TokenResponseSerializer,
     UserProfileResponseSerializer,
@@ -42,6 +45,7 @@ from apps.users.services import (
     AccountDeletionUnavailable,
     AppleAuthenticationError,
     AppleAuthenticationUnavailable,
+    EmailDeliveryError,
     GoogleAuthenticationError,
     GoogleAuthenticationUnavailable,
     PasswordAlreadySet,
@@ -54,8 +58,9 @@ from apps.users.services import (
     confirm_password_reset,
     request_account_deletion,
     request_password_reset,
-    send_email_confirmation,
+    resend_email_confirmation,
     set_initial_password,
+    try_send_email_confirmation,
 )
 from apps.users.utils import calculate_calorie_target, calculate_tdee
 
@@ -71,6 +76,16 @@ def _token_response(user):
         "user": UserProfileSerializer(user).data,
         "account_reactivated": reactivated,
     }
+
+
+class ConfirmationEmailThrottle(UserRateThrottle):
+    """Confirmation emails one account may trigger, by resend or email change.
+
+    The address is chosen by the user, so without it an account could be used
+    to flood somebody else's inbox.
+    """
+
+    scope = "confirmation_email"
 
 
 class RegisterView(APIView):
@@ -89,7 +104,7 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user = serializer.save()
-        send_email_confirmation(user=user)
+        try_send_email_confirmation(user=user)
         return Response(_token_response(user), status=status.HTTP_201_CREATED)
 
 
@@ -119,6 +134,36 @@ class ConfirmEmailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return Response({"data": None, "message": "Email confirmed successfully."})
+
+
+class ResendConfirmationView(APIView):
+    throttle_classes = [
+        *api_settings.DEFAULT_THROTTLE_CLASSES,
+        ConfirmationEmailThrottle,
+    ]
+
+    @extend_schema(
+        request=None,
+        responses={
+            200: ResendConfirmationResponseSerializer,
+            401: ErrorResponseSerializer,
+            502: ErrorResponseSerializer,
+        },
+        summary="Send the email confirmation link again",
+    )
+    def post(self, request):
+        try:
+            sent = resend_email_confirmation(user=request.user)
+        except EmailDeliveryError:
+            return Response(
+                {
+                    "error": "Email not sent",
+                    "detail": "No pudimos enviar el correo. Intenta de nuevo en unos minutos.",
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        message = "Confirmation email sent." if sent else "Email already verified."
+        return Response({"data": {"sent": sent}, "message": message})
 
 
 class LoginView(APIView):
@@ -476,7 +521,14 @@ class ProfileUpdateView(APIView):
                 {"error": "Invalid data", "detail": serializer.errors},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        previous_email = request.user.email
         user = serializer.save()
+        # Past the limit the change still goes through, just without an email.
+        if (
+            user.email.lower() != previous_email.lower()
+            and ConfirmationEmailThrottle().allow_request(request, self)
+        ):
+            try_send_email_confirmation(user=user)
         return Response(
             {
                 "data": UserProfileSerializer(user).data,

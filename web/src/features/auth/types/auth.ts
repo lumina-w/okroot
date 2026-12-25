@@ -37,6 +37,8 @@ export interface UserProfile {
   free_monthly_scan_limit: number;
   /** False for Google/Apple accounts that have not created a password yet. */
   has_password?: boolean;
+  /** Absent in older payloads. */
+  is_email_verified?: boolean;
 }
 
 /* ── Tokens / auth responses ─────────────────────────────────── */
@@ -159,6 +161,12 @@ export interface PasswordResetConfirmPayload {
 export interface EmailConfirmationPayload {
   uid: string;
   token: string;
+}
+
+/** Result of POST /auth/resend-confirmation/. */
+export interface ResendConfirmationResult {
+  /** False when the email was already verified, so nothing was sent. */
+  sent: boolean;
 }
 
 /* ── Persisted auth ──────────────────────────────────────────── */

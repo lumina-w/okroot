@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { http, HttpResponse } from "msw";
@@ -66,8 +66,37 @@ describe("ScanDetailPage", () => {
     expect(screen.getByText("Celiaquía")).toBeInTheDocument();
     expect(screen.getByText("Seguro")).toBeInTheDocument();
     expect(
-      screen.getByText("Vista previa de etiqueta (mockup)"),
+      screen.getByText("Este escaneo no tiene foto guardada"),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Agregar al diario" }),
+    ).toBeNull();
+  });
+
+  it("offers the diary when the label has macros, and tips when unreadable", async () => {
+    server.use(
+      http.get(`${API_BASE_URL}/scanner/history/:id/`, () =>
+        HttpResponse.json({
+          data: {
+            id: 9,
+            product_name: "Pan",
+            verdict: "unknown",
+            risk_level: "unknown",
+            analysis_text: "Hay reflejos, reintentá.",
+            unreadable_reason: "glare",
+            triggered_conditions: [],
+            macros: { kcal: 120.5, protein_g: 3.25, carbs_g: 20, fat_g: 1 },
+          },
+        }),
+      ),
+    );
+
+    renderAt("/scanner/history/9");
+
+    expect(await screen.findByText(/Inclina el envase/)).toBeInTheDocument();
+    expect(screen.queryByText(/reintentá/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar al diario" }));
+    expect(screen.getByText("No pudimos verificarlo")).toBeInTheDocument();
   });
 
   it("renders the real scan photo when thumbnail_url is present", async () => {

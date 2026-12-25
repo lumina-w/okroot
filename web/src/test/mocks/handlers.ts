@@ -232,6 +232,15 @@ export const handlers = [
     },
   ),
 
+  http.post(`${API_BASE_URL}/auth/resend-confirmation/`, ({ request }) => {
+    const unauth = requireAuth(request);
+    if (unauth) return unauth;
+    return HttpResponse.json({
+      data: { sent: true },
+      message: "Confirmation email sent.",
+    });
+  }),
+
   http.post(`${API_BASE_URL}/auth/refresh/`, async ({ request }) => {
     const body = (await request.json()) as { refresh?: string };
     if (body?.refresh === fakeRefresh) {
@@ -422,7 +431,7 @@ export const handlers = [
     }),
   ),
 
-  /* ── Recipes — shopping-list MUST precede :id ─────────────── */
+  /* ── Recipes: shopping-list and recommend MUST precede :id ─────────────── */
 
   http.get(`${API_BASE_URL}/recipes/shopping-list/`, () =>
     HttpResponse.json({
@@ -442,6 +451,38 @@ export const handlers = [
         ],
       },
       message: "Shopping list generated.",
+    }),
+  ),
+
+  http.get(`${API_BASE_URL}/recipes/recommend/`, () =>
+    HttpResponse.json({
+      data: [
+        {
+          id: 5,
+          name: "Bowl de quinoa",
+          description: "Almuerzo completo",
+          meal_type: "lunch",
+          difficulty: "easy",
+          prep_time_min: 25,
+          image_url: null,
+          requires_specialty_ingredients: false,
+          macros: {
+            calories: 420,
+            protein_g: 24.6,
+            carbs_g: 48,
+            fat_g: 12,
+            fiber_g: 8,
+          },
+          dietary: {
+            is_sin_tacc: true,
+            is_sin_lactosa: true,
+            is_sin_azucar: true,
+            is_bajo_ig: true,
+          },
+          is_favorited: false,
+        },
+      ],
+      message: "Top recommendations.",
     }),
   ),
 
