@@ -170,17 +170,12 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  # Same gates and checks as okroot-front's old CD: the build bakes the API
-  # URL in, so a wrong value for the branch stops the publish.
   web-verify:
     name: web / lint, typecheck, tests and build
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
-      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -190,19 +185,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - name: Validate the build configuration
-        env:
-          EXPECTED_API_BASE_URL: ${{ github.ref_name == 'main' && 'https://app.okroot.co/api' || 'https://stg.okroot.co/api' }}
-        run: |
-          if [[ "$VITE_API_BASE_URL" != "$EXPECTED_API_BASE_URL" ]]; then
-            echo "::error::VITE_API_BASE_URL must be $EXPECTED_API_BASE_URL"
-            exit 1
-          fi
       - run: pnpm install --frozen-lockfile --filter "web..."
       - run: pnpm --filter web run lint
       - run: pnpm --filter web run typecheck
       - run: pnpm --filter web run test
       - run: pnpm --filter web run build
+        env:
+          VITE_API_BASE_URL: /api
 
   web-publish:
     name: web / build, scan and push
@@ -212,10 +201,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      VITE_API_BASE_URL: ${{ vars[format('VITE_API_BASE_URL_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
-      VITE_GOOGLE_CLIENT_ID: ${{ vars[format('VITE_GOOGLE_CLIENT_ID_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
-      VITE_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
     outputs:
       digest: ${{ steps.push.outputs.digest }}
     steps:
@@ -241,10 +226,7 @@ jobs:
         with:
           context: .
           file: web/Dockerfile
-          build-args: |
-            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
-            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
-            VITE_APP_ENV=${{ env.VITE_APP_ENV }}
+          build-args: APP_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=cd-web
           cache-to: type=gha,mode=max,scope=cd-web
           load: true
@@ -266,10 +248,7 @@ jobs:
         with:
           context: .
           file: web/Dockerfile
-          build-args: |
-            VITE_API_BASE_URL=${{ env.VITE_API_BASE_URL }}
-            VITE_GOOGLE_CLIENT_ID=${{ env.VITE_GOOGLE_CLIENT_ID }}
-            VITE_APP_ENV=${{ env.VITE_APP_ENV }}
+          build-args: APP_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=cd-web
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -300,6 +279,7 @@ jobs:
     # literal, so a missing _PROD value stays empty instead of falling back to
     # the staging one.
     env:
+      DEPLOY_TARGET: ${{ github.ref_name == 'main' && 'prod' || 'stg' }}
       DEPLOY_ENABLED: ${{ vars[format('DEPLOY_ENABLED_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       OKROOT_REPO_PATH: ${{ vars[format('OKROOT_REPO_PATH_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
       OKROOT_ENV_FILE: ${{ vars[format('OKROOT_ENV_FILE_{0}', github.ref_name == 'main' && 'PROD' || 'STG')] }}
@@ -357,13 +337,19 @@ jobs:
           cd "${OKROOT_REPO_PATH:?OKROOT_REPO_PATH is not set}"
           git fetch origin "$DEPLOY_SHA"
           git reset --hard "$DEPLOY_SHA"
-          if [[ -n "$API_IMAGE_DIGEST" ]]; then
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash deploy/set-image-digest.sh api "$API_IMAGE_DIGEST"
-          fi
-          if [[ -n "$WEB_IMAGE_DIGEST" ]]; then
-            OKROOT_ENV_FILE="$OKROOT_ENV_FILE" bash deploy/set-image-digest.sh front "$WEB_IMAGE_DIGEST"
-          fi
-          OKROOT_ENV_FILE="$OKROOT_ENV_FILE" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash deploy/deploy.sh
+          # A component that was not built keeps its running digest.
+          args=(--env "$DEPLOY_TARGET")
+          [[ -z "$API_IMAGE_DIGEST" ]] || args+=(--api "$API_IMAGE_DIGEST")
+          [[ -z "$WEB_IMAGE_DIGEST" ]] || args+=(--web "$WEB_IMAGE_DIGEST")
+          bash deploy/deploy.sh "${args[@]}"
+
+      - name: Smoke tests
+        if: env.DEPLOY_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          cd "$OKROOT_REPO_PATH"
+          bash deploy/health.sh --env "$DEPLOY_TARGET"
+          bash deploy/smoke.sh --env "$DEPLOY_TARGET"
 
       - name: Log out of GHCR
         if: always() && env.DEPLOY_ENABLED == 'true'

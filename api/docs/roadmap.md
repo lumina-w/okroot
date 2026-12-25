@@ -64,10 +64,11 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 
 ## Deploy scripts
 
-- [ ] **Run `deploy/smoke.sh` in `cd.yml`** after `deploy/deploy.sh`: the monorepo commands standard says CD always runs the smoke tests.
-- [ ] **Move `deploy/deploy.sh` to the standard interface** (`--env`, `--api`, `--web`, automatic rollback on failure), together with `cd.yml`; `deploy/set-image-digest.sh` and `deploy/deploy-front.sh` can go then.
-- [ ] **Serve `/version.json` from `web`** so `deploy/health.sh` can check the deployed version, as the standard asks.
-- [ ] **Production tags of `web`**: `web-vX.Y.Z` points at the staging build, whose API URL is `stg.okroot.co`; `deploy/rollback.sh` refuses it in production. Either tag the `main` build or make the API URL a runtime value.
+- [x] **Smoke tests in `cd.yml`**: `deploy/health.sh` and `deploy/smoke.sh` run after every deploy.
+- [x] **`deploy/deploy.sh` on the standard interface**: `--env`, `--api`, `--web` and automatic rollback; `set-image-digest.sh` and `deploy-front.sh` are gone.
+- [x] **`/version.json` in `web`**: version and commit, written at build time and checked by `deploy/health.sh`.
+- [x] **Production tags of `web`**: one image for every environment, so `web-vX.Y.Z` is valid in production.
+- [ ] **Check `GOOGLE_CLIENT_ID` in both `.env` files on the VPS** before the first CD run with the shared web image: without it the Google button is disabled. Then delete the `VITE_API_BASE_URL_*` and `VITE_GOOGLE_CLIENT_ID_*` repository variables. Depends on: the owner.
 
 ## Monorepo migration
 
@@ -111,7 +112,6 @@ Verified locally: frozen `pnpm install`; web lint, typecheck, 332 tests and buil
 ### Waiting on the owner
 
 - [ ] Close the open pull requests of okroot-page (7) and okroot-docs (5), and disable Renovate or archive okroot-front, okroot-page and okroot-docs: Renovate merged two lockfile bumps into okroot-front `dev` after the freeze (they do not enter the monorepo; Renovate proposes them again here).
-- [ ] Check that `VITE_API_BASE_URL_STG/PROD` and `VITE_GOOGLE_CLIENT_ID_STG/PROD` exist in this repository (copied by the owner; the agent token cannot read variables).
 - [ ] Grant Actions write access to the `okroot-web` GHCR package once the first CD run creates it.
 - [ ] Switch the required check `ci / gate` to `gate` on `dev`, `stg` and `main` right before the pull request merges, then run the per-stack checklist of `deploy/DEPLOYMENT.md`, Moving to the monorepo layout.
 - [ ] Relink the Vercel project of page (Root Directory `page`, Ignored Build Step `npx turbo-ignore`) when the pull request reaches `main`.

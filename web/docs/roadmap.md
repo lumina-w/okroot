@@ -82,7 +82,7 @@ Read-only audit against engineering-standards v1.14.1, taken on 2026-12-08 (UTC)
 
 - [ ] **CD image, Trivy and GHCR**: local `cd-production.yml`, not `shared-cd-docker-publish.yml`; Trivy scans `CRITICAL` only (standard: fixable `CRITICAL` and `HIGH`), no `.trivyignore`, no `target: runtime`.
 - [ ] **CD health**: the last `main` CD run `47554205780` (2026-12-05) failed in "Build, scan and push image to GHCR"; the last `stg` run `47686460983` passed.
-- [ ] **One image for every environment**: `VITE_API_BASE_URL` is baked per environment as a build arg (`https://app.okroot.co/api`, `https://stg.okroot.co/api`); the standard is a relative `/api/v1` and one image.
+- [x] **One image for every environment**: the API base is the relative `/api` and the Google client ID is read when the container starts. The `/v1` of the standard needs the api to be versioned first.
 - [ ] **CD reruns tests on the host**: the `verify` job runs `pnpm install/lint/typecheck/test/build` on the runner.
 
 ### 7. Container dependencies

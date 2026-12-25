@@ -418,14 +418,15 @@ Staging and production run as isolated Compose projects on the same Hostinger
 VPS. Host Nginx terminates TLS for `stg.okroot.co` and `app.okroot.co`, then
 proxies to loopback ports 8081 and 8080. Both application images are built,
 scanned, and published by GitHub Actions. `deploy/deploy.sh` only pulls immutable GHCR
-digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
+digests, backs up PostgreSQL, applies migrations, checks the api and the web app, and
+returns to the previous digests when they are not healthy.
 
 ### Steps
 
 1. Point `stg.okroot.co` and `app.okroot.co` to the VPS and install the prerequisites.
 2. Create separate `stg` and `main` checkouts, `.env` files, Compose project names, databases, volumes, and backup directories.
 3. Configure host Nginx and TLS for both domains.
-4. Configure the repository variables and secrets in both repositories (see `deploy/DEPLOYMENT.md`).
+4. Configure the repository variables and secrets (see `deploy/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
 6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`).
 

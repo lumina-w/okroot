@@ -234,7 +234,7 @@ jobs:
       - run: pnpm --filter web run test
       - run: pnpm --filter web run build
         env:
-          VITE_API_BASE_URL: https://app.okroot.co/api
+          VITE_API_BASE_URL: /api
 
   ui-verify:
     name: ui / verify
@@ -319,12 +319,13 @@ jobs:
           context: .
           file: web/Dockerfile
           push: false
+          load: true
           tags: okroot-web:ci
-          build-args: |
-            VITE_API_BASE_URL=https://app.okroot.co/api
-            VITE_APP_ENV=production
+          build-args: APP_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=ci-web
           cache-to: type=gha,scope=ci-web,mode=max
+      - name: Check the runtime configuration and the version file
+        run: bash web/docker/image.test.sh okroot-web:ci "$GITHUB_SHA"
 
   deploy:
     name: deploy / scripts

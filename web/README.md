@@ -89,16 +89,15 @@ The backend must be running and CORS-permissive to the dev origin.
 
 ## Environment variables
 
-All client-exposed vars must be `VITE_`-prefixed (Vite-enforced). `VITE_API_BASE_URL` already includes the `/api` suffix; the API client appends paths like `/auth/login/` and `/scanner/analyze/` directly to it. In dev it falls back to `http://api.okroot.localhost:8002/api`; in production it is passed to the Docker build by GitHub Actions.
+All client-exposed vars must be `VITE_`-prefixed (Vite-enforced). `VITE_API_BASE_URL` already includes the `/api` suffix; the API client appends paths like `/auth/login/` and `/scanner/analyze/` directly to it. In dev it falls back to `http://api.okroot.localhost:8002/api`; the Docker image sets it to `/api` (same origin), so one image serves staging and production.
 
 | Variable                        | Required | Example                              | Notes                                                          |
 | ------------------------------- | -------- | ------------------------------------ | -------------------------------------------------------------- |
-| `VITE_API_BASE_URL`             | Prod     | `https://app.okroot.co/api`   | Backend base URL (with `/api`). Dev falls back to localhost.   |
-| `VITE_GOOGLE_CLIENT_ID`         | Google auth | Google Web client ID              | Public OAuth client ID shared with the backend. Authorize `http://app.okroot.localhost:5175` locally and the production app origin before deployment. |
+| `VITE_API_BASE_URL`             | Native app | `https://app.okroot.co/api` | Backend base URL (with `/api`). Dev falls back to localhost; the Docker image uses `/api`. |
+| `VITE_GOOGLE_CLIENT_ID`         | Google auth | Google Web client ID              | Local development and the native app. Staging and production read `GOOGLE_CLIENT_ID` from the server's `.env` when the container starts (`docker/40-runtime-config.sh` writes `/config.js`). Authorize `http://app.okroot.localhost:5175` locally and the production app origin before deployment. |
 | `VITE_GOOGLE_IOS_CLIENT_ID`     | iOS app  | Google iOS client ID                 | Native iOS build only (`.env.native`). Also listed in the backend `GOOGLE_NATIVE_CLIENT_IDS`. |
 | `VITE_AUTH_STORAGE_KEY`         | No       | `root.auth`                          | Storage namespace for the persisted session. Default baked in. |
 | `VITE_TOKEN_REFRESH_BUFFER_SEC` | No       | `300`                                | Seconds before token expiry to trigger a silent refresh.       |
-| `VITE_APP_ENV`                  | No       | `production`                         | Build-context label set by CI; not read by app code.           |
 
 Copy `.env.example` to `.env.local` for local overrides.
 
@@ -218,12 +217,14 @@ MSW intercepts the network — `src/test/mocks/handlers.ts` is the default fixtu
 
 ### One-time setup
 
-The `VITE_API_BASE_URL_*` and `VITE_GOOGLE_CLIENT_ID_*` repository variables
-and the VPS runbook live in [`deploy/DEPLOYMENT.md`](/deploy/DEPLOYMENT.md).
+The VPS runbook lives in [`deploy/DEPLOYMENT.md`](/deploy/DEPLOYMENT.md). The
+image needs no build variable.
 
 ### What's already in the repo
 
 - `Dockerfile` - reproducible pnpm build and Nginx runtime image, built from the repository root (`docker build --file web/Dockerfile .`).
+- `docker/` - the start script that writes `/config.js`, and the test of the built image (`docker/image.test.sh <image> <commit>`).
+- `/version.json` - version and commit of the build, written by `vite.config.ts`.
 - `nginx.conf` - root-level SPA fallback, legacy `/root/*` redirects, and cache rules for immutable assets, `index.html`, and the service worker.
 - `public/images/logo.png`, `logo-192.png`, `logo-512.png`, `logo-maskable-512.png` and the favicons: copies of the library's brand files (`ui/src/assets/brands/okroot/`), kept in sync by `pnpm --filter @okroot/ui run brand:sync`.
 - The root `.github/workflows/ci.yml` (`web / verify`, `web / production image`) gates pull requests that touch `web/`.

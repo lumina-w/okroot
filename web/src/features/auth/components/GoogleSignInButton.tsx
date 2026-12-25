@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui";
 import { isNativeApp } from "@/shared/lib/platform";
+import { googleWebClientId } from "@/shared/lib/runtimeConfig";
 import {
   isNativeGoogleConfigured,
   isNativeLoginCancelled,
@@ -181,7 +182,7 @@ function WebGoogleSignInButton({
   onCredential,
   disabled = false,
 }: GoogleSignInButtonProps) {
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const clientId = googleWebClientId();
   const containerRef = useRef<HTMLDivElement>(null);
   const onCredentialRef = useRef(onCredential);
   const [error, setError] = useState<string | null>(null);

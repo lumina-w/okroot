@@ -65,13 +65,10 @@ Backend secrets:
 - `AUTOMERGE_APP_PRIVATE_KEY`: key of the `lumina-w-automerge` GitHub App,
   used by the auto-merge into `dev` and the `dev -> stg` promotion.
 
-web variables (read by `cd.yml` → `web-verify` and `web-publish`; copy them
-from okroot-front before the first CD run with `web/`):
-
-- `VITE_API_BASE_URL_STG`: `https://stg.okroot.co/api`.
-- `VITE_API_BASE_URL_PROD`: `https://app.okroot.co/api`.
-- `VITE_GOOGLE_CLIENT_ID_STG`, `VITE_GOOGLE_CLIENT_ID_PROD`: public Google
-  OAuth web client ID, if enabled.
+The web image takes no repository variable: it calls the API on its own origin
+(`/api`) and reads the Google client ID from `GOOGLE_CLIENT_ID` of the
+environment's `.env` when the container starts. `VITE_API_BASE_URL_*` and
+`VITE_GOOGLE_CLIENT_ID_*` are no longer read and can be deleted.
 
 Pushes to `stg` publish staging images. Pushes to `main` publish production
 images. Image publication still works while `DEPLOY_ENABLED_*` is `false`; the
@@ -218,18 +215,16 @@ Deploy staging first:
 
 ```bash
 cd /opt/okroot/staging/app
-OKROOT_ENV_FILE=/opt/okroot/staging/app/.env \
-COMPOSE_PROJECT_NAME=okroot-staging \
-bash deploy/deploy.sh --first-deploy
+bash deploy/deploy.sh --env stg --first-deploy \
+  --api <sha256:digest> --web <sha256:digest>
 ```
 
 After staging verification, deploy production:
 
 ```bash
 cd /opt/okroot/production/app
-OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
-COMPOSE_PROJECT_NAME=okroot-production \
-bash deploy/deploy.sh --first-deploy
+bash deploy/deploy.sh --env prod --first-deploy \
+  --api <sha256:digest> --web <sha256:digest>
 
 OKROOT_ENV_FILE=/opt/okroot/production/app/.env \
 COMPOSE_PROJECT_NAME=okroot-production \
@@ -314,11 +309,11 @@ What the runner user needs:
 
 2. **Write access to both checkouts and their `.env`.** The backend `deploy`
    job runs `git fetch` and `git reset --hard <sha>` in
-   `OKROOT_REPO_PATH_*`, rewrites the digest with `deploy/set-image-digest.sh`
-   and runs `deploy/deploy.sh`. The checkout's `origin` must be fetchable by this
+   `OKROOT_REPO_PATH_*` and runs `deploy/deploy.sh`, which writes the new digests
+   in the `.env`. The checkout's `origin` must be fetchable by this
    user, and Git must trust the directory if another user owns it
    (`git config --global --add safe.directory <path>` as the runner user).
-   `deploy/set-image-digest.sh` rewrites the `.env` in place, so it keeps its
+   The script rewrites the `.env` in place, so it keeps its
    owner, mode and ACL. Run `setfacl` after any `chmod`, never before:
    `chmod` resets the ACL mask.
 
@@ -360,9 +355,21 @@ For every component:
 3. GitHub builds, scans, and publishes staging images from `stg`.
 4. After staging validation, `stg` promotes to `main` through a pull request.
 5. GitHub builds, scans, and publishes production images from `main`.
-6. With `DEPLOY_ENABLED=true`, backend CD updates its digest and deploys in
-   place on the `okroot-vps` runner: `cd.yml` writes the digest of every image
-   it built (`API_IMAGE_DIGEST`, `FRONT_IMAGE_DIGEST`) and recreates the stack.
+6. With `DEPLOY_ENABLED_*` set to `true`, `cd.yml` → `deploy` runs on the
+   `okroot-vps` runner: `deploy/deploy.sh` with the digest of every image it
+   built, then `deploy/health.sh` and `deploy/smoke.sh`. A failed smoke test
+   turns the job red but does not roll back.
+
+`deploy/deploy.sh --env <env> [--api <digest>] [--web <digest>]`:
+
+- A component that is not passed keeps its running digest.
+- It validates the `.env`, pulls, backs up PostgreSQL and migrates before it
+  replaces any container. A failure up to there restores the digests in the
+  `.env`.
+- When the new stack is not healthy, it starts the previous digests again and
+  exits with an error. Applied migrations stay, so a migration must work with
+  the previous api image.
+- `--dry-run` only checks the `.env` and the Compose file.
 
 No deployment command contains `docker compose build` or `docker build`.
 
@@ -377,7 +384,8 @@ services are still called `web` and `front`.
 | Command | What it does |
 |---|---|
 | `deploy/status.sh --env <env>` | Version, tag and digest of api and web, and the state of each service |
-| `deploy/health.sh --env <env>` | `GET /api/health/` and the web app |
+| `deploy/deploy.sh --env <env>` | See [Deployment flow](#deployment-flow) |
+| `deploy/health.sh --env <env>` | `GET /api/health/`, the web app, and that `/version.json` is the build of the running image |
 | `deploy/smoke.sh --env <env>` | Read-only smoke tests: web app, api, database, closed endpoints |
 | `deploy/logs.sh --env <env> <api, web, nginx or db> [--follow]` | Last 200 log lines of a service |
 | `deploy/migrate.sh --env <env> [--plan]` | Backs up and migrates; `--plan` only prints the migrations |
@@ -392,7 +400,7 @@ services are still called `web` and `front`.
 
 Run it from the checkout of the environment. It changes one component, by image
 tag (`stg-<commit>` or `main-<commit>`, as `deploy/status.sh` prints it, or an
-`api-v*` release tag) or by digest, and starts the running image again when the
+`api-v*` or `web-v*` release tag) or by digest, and starts the running image again when the
 earlier one does not become healthy:
 
 ```bash
@@ -401,10 +409,10 @@ bash deploy/rollback.sh --env <stg or prod> --component <api or web> --to <tag o
 
 - An image that is no longer on the VPS is pulled, which needs a GHCR login with
   a read-only token.
-- The web image has the API URL of its environment baked in, and the `web-v*`
-  release tags point at the staging build. The script therefore refuses a web
-  image that was not built for the environment: in production use
-  `main-<commit>`.
+- One web image serves every environment, so its `web-v*` release tags are valid
+  in both. Images built before that have the API URL of their branch baked in:
+  the script refuses them in the other environment, and `deploy/health.sh`
+  reports that they have no `/version.json`.
 - The next CD run that builds the component replaces the digest again.
 
 Migrations are not automatically reversed. Restore a matching backup only
@@ -445,7 +453,7 @@ that run, on each stack:
 1. Reinstall the cron, which replaces the `ops/` lines:
    `OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/install-cron.sh`.
 2. Check the configuration without touching the stack:
-   `OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/deploy.sh --dry-run`.
+   `bash deploy/deploy.sh --env <stg or prod> --dry-run`.
 3. The next morning, check that the nightly backup ran
    (`logs/<compose-project>-maintenance.log` and a new file under
    `/opt/backups/okroot/<compose-project>/postgres`).

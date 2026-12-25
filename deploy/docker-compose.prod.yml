@@ -44,6 +44,8 @@ services:
   front:
     image: ghcr.io/lumina-w/okroot-web@${FRONT_IMAGE_DIGEST:?FRONT_IMAGE_DIGEST is required}
     init: true
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
 
   nginx:

@@ -24,8 +24,8 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$target" ]] || usage
 case "$component" in
-  api) digest_name=api; path=/api/health/ ;;
-  web) digest_name=front; path=/ ;;
+  api) path=/api/health/ ;;
+  web) path=/ ;;
   *) usage ;;
 esac
 load_env "$environment"
@@ -45,17 +45,10 @@ else
 fi
 [[ "$digest" != "$current" ]] || die "$component already runs $digest"
 
-# The web build bakes in the API URL of its environment, and the web-v* tags
-# point at the staging build, so an image of the other branch is refused.
-if [[ "$component" == "web" ]]; then
-  [[ "$environment" == "prod" ]] && branch=main || branch=stg
-  built="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image@$digest")"
-  [[ "$built" == "$branch-"* ]] \
-    || die "$target was built as '${built:-unknown}', not for $environment: pass a $branch-<commit> tag or its digest"
-fi
+[[ "$component" != "web" ]] || check_web_image "$environment" "$digest" || exit 1
 
 start() { # <digest>
-  bash "$DEPLOY_DIR/set-image-digest.sh" "$digest_name" "$1" \
+  set_digest "$component" "$1" \
     && compose up -d --no-deps --wait --wait-timeout 180 "$service" \
     && compose exec -T nginx nginx -s reload \
     && wait_http "$path"

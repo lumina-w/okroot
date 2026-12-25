@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 
@@ -22,11 +23,31 @@ function preloadFonts(): Plugin {
   };
 }
 
+// Which build is live: deploy/health.sh reads it.
+function versionFile(): Plugin {
+  return {
+    name: "okroot:version-file",
+    apply: "build",
+    generateBundle() {
+      const { version } = JSON.parse(
+        readFileSync(path.resolve(__dirname, "package.json"), "utf8"),
+      ) as { version: string };
+      const commit = process.env.APP_COMMIT || "unknown";
+      this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: `${JSON.stringify({ version, commit })}\n`,
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: "/",
   plugins: [
     react(),
     preloadFonts(),
+    versionFile(),
     VitePWA({
       // `pnpm build:native` (mode "native") ships the bundle inside the
       // Capacitor app: assets are already local and updates come through the
@@ -76,6 +97,9 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
+        // Written per environment when the container starts: a precached copy
+        // would be the one of the build.
+        globIgnores: ["**/node_modules/**/*", "config.js"],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/app\.okroot\.co\/api\/.*/i,

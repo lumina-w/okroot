@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks that the api and the web app answer. Read-only.
+# Checks that the api and the web app answer, and that the web app is the build
+# its container claims to be (/version.json against the image label). Read-only.
 #   deploy/health.sh --env <stg|prod>
 set -euo pipefail
 # shellcheck source=deploy/lib.sh
@@ -19,4 +20,23 @@ for check in "api /api/health/" "web /"; do
     failed=1
   fi
 done
+
+body="$(mktemp)"
+trap 'rm -f "$body"' EXIT
+code="$(http_get /version.json "$body")"
+served="$(sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' "$body")"
+version="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$body")"
+container="$(compose ps -q front)"
+expected=""
+[[ -z "$container" ]] \
+  || expected="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$container")"
+if [[ "$code" != "200" || -z "$served" ]]; then
+  echo "FAIL  web /version.json is missing (${code:-000}); images built before it do not serve it"
+  failed=1
+elif [[ "$served" != "$expected" ]]; then
+  echo "FAIL  web /version.json is commit $served, the container was built from ${expected:-unknown}"
+  failed=1
+else
+  echo "ok    web /version.json $version ($served)"
+fi
 exit "$failed"

@@ -22,17 +22,17 @@ COPY ui/ ui/
 COPY web/ web/
 WORKDIR /app/web
 
-ARG VITE_API_BASE_URL=https://app.okroot.co/api
-ARG VITE_GOOGLE_CLIENT_ID
-ARG VITE_APP_ENV=production
-
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL \
-    VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID \
-    VITE_APP_ENV=$VITE_APP_ENV
-
-RUN pnpm build
+# One image for every environment: the API is on the same origin and the Google
+# client id is read when the container starts (web/docker/40-runtime-config.sh).
+ENV VITE_API_BASE_URL=/api
+ARG APP_COMMIT=unknown
+RUN APP_COMMIT="$APP_COMMIT" pnpm build
 
 FROM nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS final
+# Tells deploy/ this image runs in any environment; the ones built before it had
+# the API URL of theirs baked in.
+LABEL co.okroot.environment="any"
+COPY --chmod=755 web/docker/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/web/dist /usr/share/nginx/html
 

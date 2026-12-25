@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Shared by the operation scripts (rollback, status, health, smoke, logs,
-# migrate, manage, backup, restore). Sourced, never run.
+# Shared by the operation scripts (deploy, rollback, status, health, smoke,
+# logs, migrate, manage, backup, restore). Sourced, never run.
 #
 # Each environment has its own checkout and .env on the VPS, so --env does not
 # pick a stack: it states which one the caller means, and the script refuses
@@ -66,6 +66,40 @@ digest_variable_of() {
     web) echo FRONT_IMAGE_DIGEST ;;
     *) return 1 ;;
   esac
+}
+
+# set_digest <api|web> <digest>: rewrites the env file in place (cat > file, not
+# mv), so it keeps its inode, owner, mode and ACL and the deploy runner user only
+# needs write access to this one file.
+set_digest() {
+  local name content
+  name="$(digest_variable_of "$1")" || return 1
+  valid_digest "$2" || { echo "ERROR: invalid digest for $1: $2" >&2; return 1; }
+  content="$(awk -v key="$name" -v value="$2" '
+    index($0, key "=") == 1 { print key "=" value; updated = 1; next }
+    { print }
+    END { if (!updated) print key "=" value }
+  ' "$ENV_FILE")" || return 1
+  [[ -n "$content" ]] || { echo "ERROR: refusing to empty $ENV_FILE" >&2; return 1; }
+  printf '%s\n' "$content" > "$ENV_FILE" || return 1
+  grep -qxF "$name=$2" "$ENV_FILE"
+}
+
+web_label() { # <label> <digest>
+  docker image inspect --format "{{index .Config.Labels \"$1\"}}" "ghcr.io/lumina-w/okroot-web@$2"
+}
+
+# check_web_image <stg|prod> <digest>: the image must be on the host. The ones
+# labelled "any" run everywhere; the older ones have the API URL of the branch
+# they were built from baked in.
+check_web_image() {
+  local built branch=stg
+  [[ "$1" == "prod" ]] && branch=main
+  [[ "$(web_label co.okroot.environment "$2")" == "any" ]] && return 0
+  built="$(web_label org.opencontainers.image.version "$2")"
+  [[ "$built" == "$branch-"* ]] && return 0
+  echo "ERROR: web $2 was built as '${built:-unknown}', not for $1: pass a $branch-<commit> image or a newer one" >&2
+  return 1
 }
 
 # http_get <path> [output file]: status code through the Compose nginx, on the

@@ -10,7 +10,8 @@ trap 'rm -rf "$WORK"' EXIT
 OLD="sha256:$(printf 'a%.0s' {1..64})"
 NEW="sha256:$(printf 'b%.0s' {1..64})"
 CALLS="$WORK/calls"
-export OLD NEW CALLS WORK
+NGINX_CONF="$ROOT/deploy/nginx/nginx.prod.conf"
+export OLD NEW CALLS WORK NGINX_CONF
 
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
@@ -18,11 +19,15 @@ cat > "$WORK/bin/docker" <<'STUB'
 echo "$*" >> "$CALLS"
 case "$*" in
   "pull "*) echo "Digest: $NEW" ;;
+  *"image inspect --format"*co.okroot.environment*) echo "${RUNS_IN:-}" ;;
   *"image inspect --format"*) echo "${BUILT_AS:-stg-abc}" ;;
   "compose "*" exec "*" python manage.py boom") exit 3 ;;
+  "compose "*" exec -T nginx cat "*) [[ -n "${NGINX_CHANGED:-}" ]] || cat "$NGINX_CONF" ;;
+  "compose "*" pull "*) [[ -z "${FAIL_PULL:-}" ]] || exit 1 ;;
   "compose "*" ps -q "*) echo container ;;
   "compose "*" ps --all "*" nginx") echo "${NGINX_STATE-running }" ;;
   "compose "*" ps --all "*) echo "running healthy" ;;
+  "inspect --format"*image.revision*) echo "${REVISION:-abc}" ;;
   "inspect --format {{.Config.Image}}"*) echo "ghcr.io/lumina-w/okroot-api@$OLD" ;;
   "inspect --format"*) echo "stg-abc" ;;
 esac
@@ -37,6 +42,7 @@ path="/${1#http://*/}"
 echo '<div id="root"></div><script src="/assets/index-1.js"></script>' > "$out"
 code=200
 case "$path" in
+  /version.json) [[ -n "${NO_VERSION:-}" ]] || echo '{"version":"1.2.0","commit":"abc"}' > "$out" ;;
   /api/auth/me/ | /api/schema/) code=401 ;;
   /internal/*) code=404 ;;
 esac
@@ -65,6 +71,14 @@ OKROOT_DOMAIN=stg.okroot.co
 OKROOT_HTTP_PORT=8081
 API_IMAGE_DIGEST=$OLD
 FRONT_IMAGE_DIGEST=$OLD
+SECRET_KEY=x
+ALLOWED_HOSTS=stg.okroot.co
+CORS_ALLOWED_ORIGINS=https://stg.okroot.co
+DATABASE_URL=postgres://u:p@db:5432/okroot
+POSTGRES_DB=okroot
+POSTGRES_USER=u
+POSTGRES_PASSWORD=p
+OKROOT_EDGE_ALIAS=okroot-staging
 ENV
 }
 
@@ -80,7 +94,7 @@ run() { # [VAR=value...] <script> [arguments]
 }
 
 # No script acts on a stack other than the one named by --env.
-for args in "health.sh" "smoke.sh" "status.sh" "logs.sh api" "migrate.sh" "manage.sh -- check" \
+for args in "deploy.sh --api $NEW" "health.sh" "smoke.sh" "status.sh" "logs.sh api" "migrate.sh" "manage.sh -- check" \
   "rollback.sh --component api --to $NEW" "backup.sh" "restore.sh file.sql.gz"; do
   reset
   read -r script rest <<<"$args"
@@ -95,7 +109,10 @@ if run COMPOSE_PROJECT_NAME=okroot-production health.sh --env stg; then fail "a 
 # health and smoke fail when one check fails.
 reset
 run health.sh --env stg || fail "health failed on a healthy stack"
+grep -q "version.json 1.2.0 (abc)" "$WORK/out" || fail "health does not print the web version"
 if run FAIL_PATH=/api/health/ health.sh --env stg; then fail "health passed with the api down"; fi
+if run NO_VERSION=1 health.sh --env stg; then fail "health passed without version.json"; fi
+if run REVISION=def health.sh --env stg; then fail "health passed with another build served"; fi
 run smoke.sh --env stg || fail "smoke failed on a healthy stack: $(cat "$WORK/out")"
 for path in / /assets/index-1.js /api/v1/public/features /api/auth/me/ /internal/commercial/v1/; do
   if run FAIL_PATH="$path" smoke.sh --env stg; then fail "smoke passed with $path failing"; fi
@@ -160,10 +177,64 @@ if run BUILT_AS=main-abc rollback.sh --env stg --component web --to web-v1.0.0; 
 digest_is FRONT_IMAGE_DIGEST "$OLD"
 not_called "up -d"
 
+# An image for every environment is accepted wherever it was built.
+reset
+run RUNS_IN=any BUILT_AS=main-abc rollback.sh --env stg --component web --to "$NEW" || fail "a shared web image was refused: $(cat "$WORK/out")"
+digest_is FRONT_IMAGE_DIGEST "$NEW"
+
 # An unhealthy target returns to the digest that was running.
 reset
 if run UNHEALTHY_DIGEST="$NEW" rollback.sh --env stg --component api --to "$NEW"; then fail "an unhealthy rollback passed"; fi
 digest_is API_IMAGE_DIGEST "$OLD"
 grep -q "runs $OLD again" "$WORK/out" || fail "the restored digest is not reported"
+
+# deploy changes the components it is given, after a backup and the migrations.
+line_of() { grep -nF -- "$1" "$CALLS" | head -n 1 | cut -d: -f1; }
+reset
+inode="$(stat -c %i "$WORK/.env")"
+run deploy.sh --env stg --api "$NEW" || fail "deploy failed: $(cat "$WORK/out")"
+digest_is API_IMAGE_DIGEST "$NEW"
+digest_is FRONT_IMAGE_DIGEST "$OLD"
+[[ "$(stat -c %i "$WORK/.env")" == "$inode" ]] || fail "the env file was replaced, which drops its ACL"
+[[ "$(grep -c . "$WORK/.env")" == "14" ]] || fail "deploy lost lines of the env file"
+[[ "$(line_of pg_dump)" -lt "$(line_of 'migrate --noinput')" ]] || fail "deploy migrated before the backup"
+[[ "$(line_of 'migrate --noinput')" -lt "$(line_of 'up -d --remove-orphans')" ]] || fail "deploy switched before migrating"
+called "exec -T nginx nginx -s reload"
+not_called "--force-recreate"
+reset
+run NGINX_CHANGED=1 deploy.sh --env stg || fail "deploy failed: $(cat "$WORK/out")"
+called "up -d --no-deps --force-recreate nginx"
+reset
+run deploy.sh --env stg --first-deploy --api "$NEW" --web "$NEW" || fail "first deploy failed: $(cat "$WORK/out")"
+digest_is FRONT_IMAGE_DIGEST "$NEW"
+not_called "pg_dump"
+
+# A dry run and a bad digest change nothing.
+reset
+run deploy.sh --env stg --dry-run --api "$NEW" || fail "dry run failed: $(cat "$WORK/out")"
+if run deploy.sh --env stg --api latest; then fail "a tag was accepted as a digest"; fi
+digest_is API_IMAGE_DIGEST "$OLD"
+not_called "pull "
+not_called "up -d"
+
+# A failure before the switch leaves the running stack alone.
+for failure in FAIL_PULL=1 BUILT_AS=main-abc OKROOT_BACKUP_AGE_RECIPIENT_FILE=/missing; do
+  reset
+  if run "$failure" deploy.sh --env stg --api "$NEW" --web "$NEW"; then fail "deploy passed with $failure"; fi
+  digest_is API_IMAGE_DIGEST "$OLD"
+  digest_is FRONT_IMAGE_DIGEST "$OLD"
+  not_called "up -d"
+done
+
+# After the switch, an unhealthy stack goes back to the previous digests.
+reset
+if run UNHEALTHY_DIGEST="$NEW" deploy.sh --env stg --api "$NEW" --web "$NEW"; then fail "an unhealthy deploy passed"; fi
+digest_is API_IMAGE_DIGEST "$OLD"
+digest_is FRONT_IMAGE_DIGEST "$OLD"
+[[ "$(grep -cF 'up -d --remove-orphans' "$CALLS")" == "2" ]] || fail "the previous stack was not started again"
+grep -q "Rolled back" "$WORK/out" || fail "the rollback is not reported"
+reset
+if run FAIL_PATH=/ deploy.sh --env stg; then fail "deploy passed with the web app down"; fi
+grep -q "No earlier digest" "$WORK/out" || fail "an impossible rollback is not reported"
 
 echo "operation scripts tests passed"
