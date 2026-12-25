@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 from django.utils import timezone
 from rest_framework import status
@@ -174,6 +175,17 @@ class MealEntryCreateTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         today = timezone.localdate()
         self.assertTrue(DayLog.objects.filter(user=self.user, date=today).exists())
+
+    def test_create_in_the_colombian_evening_uses_the_local_day(self):
+        self.client.force_authenticate(user=self.user)
+        # 2026-05-18 00:30 UTC is 19:30 of the 17th in Bogota.
+        now = datetime(2026, 5, 18, 0, 30, tzinfo=UTC)
+        with patch("django.utils.timezone.now", return_value=now):
+            response = self.client.post(
+                ENTRIES_URL, {"meal_type": "dinner", "food_name": "Arepa"}
+            )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(DayLog.objects.get(user=self.user).date, date(2026, 5, 17))
 
     def test_create_with_recipe_fk(self):
         recipe = Recipe.objects.create(

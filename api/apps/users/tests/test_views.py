@@ -307,6 +307,24 @@ class ProfileUpdateViewTest(APITestCase):
         self.assertEqual(self.user.tdee_kcal, expected_tdee)
         self.assertNotEqual(self.user.tdee_kcal, original_tdee)
 
+    def test_profile_exposes_macro_targets(self):
+        # TDEE 1584: 72 g of protein, half the calories in carbs.
+        data = self.client.get("/api/auth/me/").data["data"]
+        self.assertEqual(
+            data["macro_targets"], {"protein_g": 72, "carbs_g": 198, "fat_g": 56}
+        )
+
+        response = self.client.patch(
+            "/api/auth/profile/", {"weight_kg": None}, format="json"
+        )
+        self.assertIsNone(response.data["data"]["macro_targets"])
+
+    def test_macro_targets_are_read_only(self):
+        response = self.client.patch(
+            "/api/auth/profile/", {"macro_targets": {"protein_g": 1}}, format="json"
+        )
+        self.assertEqual(response.data["data"]["macro_targets"]["protein_g"], 72)
+
     def test_profile_update_birth_date_calculates_age(self):
         from datetime import date, timedelta
 

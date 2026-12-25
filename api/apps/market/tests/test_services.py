@@ -1,4 +1,5 @@
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
 
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -34,6 +35,12 @@ class WeekStartTest(APITestCase):
     def test_week_start_already_monday(self):
         mon = date(2026, 5, 18)
         assert get_week_start(mon) == mon
+
+    def test_sunday_evening_in_colombia_stays_in_the_same_week(self):
+        # Monday 2026-05-18 01:00 UTC is Sunday 20:00 in Bogota.
+        now = datetime(2026, 5, 18, 1, 0, tzinfo=UTC)
+        with patch("django.utils.timezone.now", return_value=now):
+            assert get_week_start() == date(2026, 5, 11)
 
 
 class RegenerateWeeklyMarketTest(APITestCase):
@@ -91,7 +98,7 @@ class RegenerateWeeklyMarketTest(APITestCase):
         recipe = _make_recipe("Bowl", ingredients=["Pollo", "Quinoa", "Espinaca"])
         RecipeFavorite.objects.create(user=self.user, recipe=recipe)
 
-        day = DayLog.objects.create(user=self.user, date=timezone.now().date())
+        day = DayLog.objects.create(user=self.user, date=timezone.localdate())
         MealEntry.objects.create(
             day_log=day,
             meal_type=MealEntry.MEAL_LUNCH,
@@ -114,7 +121,7 @@ class RegenerateWeeklyMarketTest(APITestCase):
 
     def test_ignores_diary_entries_older_than_seven_days(self):
         old = DayLog.objects.create(
-            user=self.user, date=timezone.now().date() - timedelta(days=30)
+            user=self.user, date=timezone.localdate() - timedelta(days=30)
         )
         MealEntry.objects.create(
             day_log=old,

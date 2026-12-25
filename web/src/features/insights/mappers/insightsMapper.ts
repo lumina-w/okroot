@@ -20,6 +20,10 @@ function finiteNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function nullableNumber(value: unknown): number | null {
+  return value == null ? null : finiteNumber(value);
+}
+
 function mapWeeklyDay(b: WeeklyDayBackend): WeeklyDay {
   return {
     date: b.date,
@@ -40,8 +44,8 @@ export function mapWeeklySummary(b: WeeklySummaryBackend): WeeklySummary {
     avgCarbs: finiteNumber(b.avg_carbs),
     avgFat: finiteNumber(b.avg_fat),
     avgFiber: finiteNumber(b.avg_fiber),
-    daysOnTargetCalories: finiteNumber(b.days_on_target_calories),
-    daysOnTargetProtein: finiteNumber(b.days_on_target_protein),
+    daysOnTargetCalories: nullableNumber(b.days_on_target_calories),
+    daysOnTargetProtein: nullableNumber(b.days_on_target_protein),
     daysLogged: finiteNumber(b.days_logged),
     currentStreak: finiteNumber(b.current_streak),
     alerts: b.alerts ?? [],

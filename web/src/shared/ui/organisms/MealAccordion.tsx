@@ -8,7 +8,8 @@ type MealItem = DiaryEntry & { backendId: number };
 interface MealAccordionProps {
   emoji: string;
   title: string;
-  kcalGoal: number;
+  /** Null when the user has no calorie target: only the total is shown. */
+  kcalGoal: number | null;
   items: MealItem[];
   onAdd: () => void;
   onRemove: (id: string) => void;
@@ -56,9 +57,14 @@ export function MealAccordion({
         </span>
         <span
           className="font-body text-label-md text-fg-muted"
-          aria-label={`${Math.round(totalKcal)} de ${kcalGoal} kcal consumidas`}
+          aria-label={
+            kcalGoal == null
+              ? `${Math.round(totalKcal)} kcal consumidas`
+              : `${Math.round(totalKcal)} de ${kcalGoal} kcal consumidas`
+          }
         >
-          {Math.round(totalKcal)}/{kcalGoal} kcal
+          {Math.round(totalKcal)}
+          {kcalGoal != null && `/${kcalGoal}`} kcal
         </span>
         <ChevronDown
           size={18}

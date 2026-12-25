@@ -3,6 +3,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from rest_framework.settings import api_settings
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
@@ -34,6 +36,9 @@ def _quota_exceeded_response():
 
 
 class ScanAnalyzeView(APIView):
+    throttle_classes = [*api_settings.DEFAULT_THROTTLE_CLASSES, ScopedRateThrottle]
+    throttle_scope = "scan_analyze"
+
     @extend_schema(
         request=ScanEntryCreateSerializer,
         responses={201: ScanEntryResponseSerializer},

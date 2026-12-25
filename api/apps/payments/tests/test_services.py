@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import patch
 
 from django.core import mail
@@ -109,6 +109,16 @@ class ScanQuotaTests(TestCase):
         )
         # Strictly after the current month start.
         self.assertGreater(resets_at.date(), self._this_month())
+
+    def test_period_is_cut_in_utc_not_in_local_time(self):
+        # 2026-06-01 01:00 UTC is still May 31 in Bogota.
+        now = datetime(2026, 6, 1, 1, 0, tzinfo=UTC)
+        with patch("django.utils.timezone.now", return_value=now):
+            services.increment_scan_usage(self.user)
+            resets_at = services.scan_period_resets_at()
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.scans_period_start, date(2026, 6, 1))
+        self.assertEqual(resets_at, datetime(2026, 7, 1, tzinfo=UTC))
 
 
 class ReserveScanQuotaTests(TestCase):

@@ -27,6 +27,8 @@ export interface UserProfile {
   activity_level: string;
   tdee_kcal: number | null;
   daily_calorie_target: number | null;
+  /** Null without the data to compute it; absent in older payloads. */
+  macro_targets?: { protein_g: number; carbs_g: number; fat_g: number } | null;
   is_pro: boolean;
   prefer_local_ingredients: boolean;
   onboarding_complete: boolean;

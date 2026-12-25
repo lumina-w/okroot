@@ -21,6 +21,7 @@ const sample: UserProfile = {
   activity_level: "moderate",
   tdee_kcal: 2100,
   daily_calorie_target: 1800,
+  macro_targets: { protein_g: 104, carbs_g: 225, fat_g: 54 },
   is_pro: false,
   prefer_local_ingredients: true,
   onboarding_complete: true,
@@ -41,6 +42,7 @@ describe("mapUserProfileToUser", () => {
     expect(u.activityLevel).toBe("moderate");
     expect(u.tdeeKcal).toBe(2100);
     expect(u.dailyCalorieTarget).toBe(1800);
+    expect(u.macroTargets).toEqual({ proteinG: 104, carbsG: 225, fatG: 54 });
     expect(u.preferLocalIngredients).toBe(true);
     expect(u.onboardingComplete).toBe(true);
     expect(u.freeMonthlyScanLimit).toBe(30);
@@ -54,12 +56,19 @@ describe("mapUserProfileToUser", () => {
       age: null,
       tdee_kcal: null,
       daily_calorie_target: null,
+      macro_targets: null,
     });
     expect(u.weightKg).toBeNull();
     expect(u.heightCm).toBeNull();
     expect(u.age).toBeNull();
     expect(u.tdeeKcal).toBeNull();
     expect(u.dailyCalorieTarget).toBeNull();
+    expect(u.macroTargets).toBeNull();
+  });
+
+  it("maps macro targets missing from older payloads to null", () => {
+    const u = mapUserProfileToUser({ ...sample, macro_targets: undefined });
+    expect(u.macroTargets).toBeNull();
   });
 
   it("parses date_joined into Date", () => {

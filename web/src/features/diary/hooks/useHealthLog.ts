@@ -61,7 +61,10 @@ export function useHealthLog(dateInput?: string): UseHealthLogResult {
     mutationFn: (payload) => diaryApi.saveHealthLog({ date, ...payload }),
     onSuccess: (log) => {
       void saveHealthLogToCache(log).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: logKey });
+      // Keyed by the saved date: the selected one may have changed meanwhile.
+      const savedKey = ["health", "log", log.date];
+      queryClient.setQueryData(savedKey, log);
+      queryClient.invalidateQueries({ queryKey: savedKey });
       queryClient.invalidateQueries({ queryKey: weekKey });
     },
   });

@@ -6,8 +6,13 @@ from django.utils import timezone
 
 from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.recipes.models import RecipeFavorite
+from apps.users.utils import macro_targets_for_user
 
 ZERO = Decimal("0.0")
+
+# Share of the daily target that already counts as an on-target day.
+CALORIES_ON_TARGET_SHARE = 0.85
+PROTEIN_ON_TARGET_SHARE = 0.80
 
 
 def _resolve_week_range(week_start: date | None = None) -> tuple[date, date]:
@@ -15,6 +20,13 @@ def _resolve_week_range(week_start: date | None = None) -> tuple[date, date]:
         return week_start, week_start + timedelta(days=6)
     today = timezone.localdate()
     return today - timedelta(days=6), today
+
+
+def _days_reaching(days, field, target, share) -> int | None:
+    """Days that reached ``share`` of ``target``; None when the user has none."""
+    if not target:
+        return None
+    return sum(1 for d in days if d[field] >= target * share)
 
 
 def get_weekly_summary(user, week_start: date | None = None):
@@ -84,11 +96,15 @@ def get_weekly_summary(user, week_start: date | None = None):
     avg_fat = sum(d["fat"] for d in _internal) / 7
     avg_fiber = sum(d["fiber"] for d in _internal) / 7
 
-    calorie_target = user.daily_calorie_target or 2000
-    days_on_target_calories = sum(
-        1 for d in _internal if d["calories"] >= calorie_target * 0.85
+    calorie_target = user.daily_calorie_target
+    macro_targets = macro_targets_for_user(user)
+    protein_target = macro_targets["protein_g"] if macro_targets else None
+    days_on_target_calories = _days_reaching(
+        _internal, "calories", calorie_target, CALORIES_ON_TARGET_SHARE
     )
-    days_on_target_protein = sum(1 for d in _internal if d["protein"] >= 80)
+    days_on_target_protein = _days_reaching(
+        _internal, "protein", protein_target, PROTEIN_ON_TARGET_SHARE
+    )
     days_logged = sum(1 for d in _internal if d["n_entries"] > 0)
 
     glucose_values = [
@@ -103,20 +119,21 @@ def get_weekly_summary(user, week_start: date | None = None):
     # --- Alerts ---
     alerts = []
 
-    if avg_protein < 80:
+    if protein_target and avg_protein < protein_target * PROTEIN_ON_TARGET_SHARE:
         alerts.append(
-            f"Esta semana tu proteína promedio fue {round(avg_protein)}g/día. La meta es 100g."
+            f"Esta semana tu proteína promedio fue {round(avg_protein)}g/día. "
+            f"La meta es {protein_target}g."
         )
     if days_logged < 4:
         alerts.append(
             f"Solo registraste {days_logged} de 7 días esta semana. Registrar cada día "
             "te da mejor visión de tu progreso."
         )
-    if avg_calories < calorie_target * 0.70:
+    if calorie_target and avg_calories < calorie_target * 0.70:
         alerts.append(
             "Tu ingesta calórica estuvo muy por debajo de tu meta esta semana."
         )
-    elif avg_calories > calorie_target * 1.20:
+    elif calorie_target and avg_calories > calorie_target * 1.20:
         alerts.append("Tu ingesta calórica superó tu meta en más del 20% esta semana.")
     if user.is_diabetica:
         high_carb = MealEntry.objects.filter(

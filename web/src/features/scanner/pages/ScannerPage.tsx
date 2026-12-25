@@ -7,6 +7,7 @@ import { useAuthStore } from "@/features/auth/stores/auth";
 import { useScanner } from "@/features/scanner/hooks/useScanner";
 import { useScanQuota } from "@/shared/hooks/useScanQuota";
 import { isApiError } from "@/shared/api";
+import { isMonthlyQuotaError } from "@/features/scanner/lib/scanLimits";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { ScannerEmptyState } from "@/features/scanner/components/ScannerEmptyState";
 import { ScannerLoadingState } from "@/features/scanner/components/ScannerLoadingState";
@@ -18,8 +19,10 @@ import { useScanHistory } from "@/features/scanner/hooks/useScanHistory";
 
 function errorMessage(err: unknown): string {
   if (isApiError(err)) {
-    if (err.status === 429)
+    if (isMonthlyQuotaError(err))
       return "Alcanzaste el límite mensual de escaneos del plan Free. Se renueva a fin de mes.";
+    if (err.status === 429)
+      return "Hiciste muchos escaneos seguidos. Intenta de nuevo en un rato.";
     if (err.status === 400) return `Imagen inválida: ${err.message}`;
     if (err.status === 401)
       return "Tu sesión expiró. Inicia sesión nuevamente.";
@@ -51,8 +54,7 @@ export default function ScannerPage() {
 
   // Free plan hit the monthly cap → nudge to Pro.
   useEffect(() => {
-    if (!isPro && isApiError(error) && error.status === 429)
-      setShowUpgrade(true);
+    if (!isPro && isMonthlyQuotaError(error)) setShowUpgrade(true);
   }, [error, isPro]);
 
   const atFreeLimit = !isPro && scansRemaining <= 0;

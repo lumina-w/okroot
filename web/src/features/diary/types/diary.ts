@@ -37,7 +37,8 @@ export interface DailyHealthLogBackend {
   id: number;
   date: string;
   skin_status?: SkinStatus | null;
-  glucose_mg_dl?: number | null;
+  /** DRF serializes decimals as strings, e.g. "95.0". */
+  glucose_mg_dl?: string | number | null;
   energy_level?: EnergyLevel | null;
   notes?: string | null;
   created_at: string;
@@ -156,8 +157,9 @@ export interface UpdateMealEntryPayload {
 
 export interface SaveHealthLogPayload {
   date?: string;
-  skinStatus?: SkinStatus;
-  glucoseMgDl?: number;
-  energyLevel?: EnergyLevel;
+  /** An omitted field is kept as is; null (or "" for notes) clears it. */
+  skinStatus?: SkinStatus | null;
+  glucoseMgDl?: number | null;
+  energyLevel?: EnergyLevel | null;
   notes?: string;
 }

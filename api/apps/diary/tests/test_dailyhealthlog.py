@@ -71,7 +71,7 @@ class DailyHealthViewGetTest(APITestCase):
     def test_default_to_today(self):
         DailyHealthLog.objects.create(
             user=self.user,
-            date=timezone.now().date(),
+            date=timezone.localdate(),
             skin_status="mild",
         )
         response = self.client.get("/api/diary/health/")
@@ -113,7 +113,7 @@ class DailyHealthViewPostTest(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         log = DailyHealthLog.objects.first()
-        self.assertEqual(log.date, timezone.now().date())
+        self.assertEqual(log.date, timezone.localdate())
 
     def test_post_upserts(self):
         self.client.post(
@@ -178,7 +178,7 @@ class WeeklyHealthViewTest(APITestCase):
 
     def test_seven_days_with_gaps(self):
         # The week view is anchored on today (no end_date query param).
-        today = timezone.now().date()
+        today = timezone.localdate()
         DailyHealthLog.objects.create(user=self.user, date=today, skin_status="clear")
         DailyHealthLog.objects.create(
             user=self.user,
@@ -195,7 +195,7 @@ class WeeklyHealthViewTest(APITestCase):
 
     def test_avg_glucose_only_when_diabetica(self):
         # Non-diabetic user: avg_glucose key is omitted entirely.
-        today = timezone.now().date()
+        today = timezone.localdate()
         DailyHealthLog.objects.create(
             user=self.user,
             date=today,

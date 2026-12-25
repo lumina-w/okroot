@@ -52,7 +52,7 @@ export function mapHealthLog(b: DailyHealthLogBackend): DailyHealthLog {
     id: b.id,
     date: b.date,
     skinStatus: b.skin_status ?? null,
-    glucoseMgDl: b.glucose_mg_dl ?? null,
+    glucoseMgDl: b.glucose_mg_dl == null ? null : Number(b.glucose_mg_dl),
     energyLevel: b.energy_level ?? null,
     notes: b.notes ?? null,
     createdAt: b.created_at,

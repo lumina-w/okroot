@@ -20,8 +20,9 @@ export interface WeeklySummaryBackend {
   avg_carbs: number;
   avg_fat: number;
   avg_fiber: number;
-  days_on_target_calories: number;
-  days_on_target_protein: number;
+  /** Null when the user has no target. */
+  days_on_target_calories: number | null;
+  days_on_target_protein: number | null;
   days_logged: number;
   current_streak: number;
   alerts: string[];
@@ -102,8 +103,8 @@ export interface WeeklySummary {
   avgCarbs: number;
   avgFat: number;
   avgFiber: number;
-  daysOnTargetCalories: number;
-  daysOnTargetProtein: number;
+  daysOnTargetCalories: number | null;
+  daysOnTargetProtein: number | null;
   daysLogged: number;
   currentStreak: number;
   alerts: string[];

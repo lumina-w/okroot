@@ -43,6 +43,8 @@ export interface User {
   heightCm?: number | null;
   tdeeKcal?: number | null;
   dailyCalorieTarget?: number | null;
+  /** Null when the backend lacks the data to compute them. */
+  macroTargets?: { proteinG: number; carbsG: number; fatG: number } | null;
   isPro?: boolean;
   preferLocalIngredients?: boolean;
   onboardingComplete?: boolean;

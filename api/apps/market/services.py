@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 def get_week_start(reference_date=None):
     """Monday (ISO) of the week containing reference_date."""
     if reference_date is None:
-        reference_date = timezone.now().date()
+        reference_date = timezone.localdate()
     return reference_date - timedelta(days=reference_date.weekday())
 
 
@@ -77,7 +77,7 @@ def regenerate_weekly_market(user, force: bool = False) -> WeeklyMarket:
             )
             seen.add(key)
 
-    seven_days_ago = timezone.now().date() - timedelta(days=7)
+    seven_days_ago = timezone.localdate() - timedelta(days=7)
     recent_foods = (
         MealEntry.objects.filter(day_log__user=user, day_log__date__gte=seven_days_ago)
         .values_list("food_name", flat=True)

@@ -35,7 +35,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | POST | `/logout/` | Yes | Blacklist refresh token. Body: `{refresh}` |
 | POST | `/password-reset/` | Public | Request reset email. Body: `{email}` |
 | POST | `/password-reset-confirm/` | Public | Apply reset. Body: `{uid, token, new_password}` |
-| GET | `/me/` | Yes | Current user profile. `has_password` is false for Google/Apple accounts that have not set one |
+| GET | `/me/` | Yes | Current user profile. `has_password` is false for Google/Apple accounts that have not set one. `macro_targets` is `{protein_g, carbs_g, fat_g}` (daily grams), or `null` without a weight or a calorie target; every response that returns the user carries it |
 | POST | `/set-password/` | Yes | First password for a Google/Apple account. Body: `{password}`. 409 if the account already has one |
 | POST | `/delete-account/` | Yes | Schedule deletion. Body: `{password}`. 202 `{deletion_scheduled_for}`; 403 wrong password; 503 if the Stripe renewal could not be cancelled. Ends every session; signing in again before the date cancels it |
 | PATCH | `/profile/` | Yes | Update profile (recalculates TDEE if needed) |
@@ -55,7 +55,9 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | GET | `/history/<pk>/` | Yes | Scan entry detail |
 | DELETE | `/history/<pk>/` | Yes | Delete scan entry |
 
-**Quota:** Free = 5/month, Pro = unlimited. Returns 429 when exceeded.
+**Quota:** Free = 30 scans per calendar month (UTC), Pro = unlimited. Returns 429 `{error, detail}` when exceeded.
+
+**Rate limit:** `/analyze/` also allows 60 requests per hour per user, Pro included. Past it, the 429 body has only `detail`.
 
 ---
 
@@ -105,7 +107,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/weekly/` | Yes | Weekly nutrition summary |
+| GET | `/weekly/` | Yes | Weekly nutrition summary. `days_on_target_calories` and `days_on_target_protein` compare with the user's own targets (85% and 80% of them) and are `null` when the user has no target |
 | GET | `/streak/` | Yes | Current and longest logging streak |
 | GET | `/glycemic/` | Yes | Weekly glycemic load (**diabetics only** — 403 otherwise) |
 | GET | `/water/` | Yes | Today's water log |

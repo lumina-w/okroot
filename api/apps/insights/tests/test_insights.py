@@ -118,6 +118,7 @@ class WeeklySummaryTests(APITestCase):
             is_diabetica=True,
             daily_calorie_target=2000,
             tdee_kcal=2000,
+            weight_kg=60,
         )
         today = timezone.localdate()
         for i in range(7):
@@ -160,11 +161,39 @@ class WeeklySummaryTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["data"]["days_on_target_protein"], 7)
 
-    def test_protein_alert_when_below_80(self):
+    def test_protein_target_is_the_users_own(self):
+        # 90 kg building muscle: 150 g of protein (30% of 2000 kcal), so 90 g misses.
+        self.user.weight_kg = 90
+        self.user.fit_goal = "build_muscle"
+        self.user.save()
+        self.client.force_authenticate(user=self.user)
+        data = self.client.get(WEEKLY_URL).data["data"]
+        self.assertEqual(data["days_on_target_protein"], 0)
+        self.assertTrue(any("La meta es 150g" in a for a in data["alerts"]))
+
+    def test_without_targets_counts_are_null_and_no_target_alerts(self):
+        user = make_user("notarget@test.com")
+        make_day_log(user, timezone.localdate(), entries=[default_entry()])
+        self.client.force_authenticate(user=user)
+        data = self.client.get(WEEKLY_URL).data["data"]
+        self.assertIsNone(data["days_on_target_calories"])
+        self.assertIsNone(data["days_on_target_protein"])
+        self.assertFalse(any("meta" in a.lower() for a in data["alerts"]))
+
+    def test_calorie_target_without_weight_only_nulls_protein(self):
+        self.user.weight_kg = None
+        self.user.save()
+        self.client.force_authenticate(user=self.user)
+        data = self.client.get(WEEKLY_URL).data["data"]
+        self.assertEqual(data["days_on_target_calories"], 0)
+        self.assertIsNone(data["days_on_target_protein"])
+
+    def test_protein_alert_when_below_target(self):
         user_low = make_user(
             "lowprot@test.com",
             daily_calorie_target=2000,
             tdee_kcal=2000,
+            weight_kg=60,
         )
         today = timezone.localdate()
         make_day_log(

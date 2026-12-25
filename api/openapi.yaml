@@ -2174,6 +2174,19 @@ components:
           type: string
       required:
       - refresh
+    MacroTargets:
+      type: object
+      properties:
+        protein_g:
+          type: integer
+        carbs_g:
+          type: integer
+        fat_g:
+          type: integer
+      required:
+      - carbs_g
+      - fat_g
+      - protein_g
     MarketCategoryEnum:
       enum:
       - protein
@@ -3556,6 +3569,11 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        macro_targets:
+          allOf:
+          - $ref: '#/components/schemas/MacroTargets'
+          nullable: true
+          readOnly: true
         is_pro:
           type: boolean
           readOnly: true
@@ -3585,6 +3603,7 @@ components:
       - id
       - is_email_verified
       - is_pro
+      - macro_targets
       - name
       - tdee_kcal
     UserProfileResponse:
@@ -3842,8 +3861,10 @@ components:
           format: double
         days_on_target_calories:
           type: integer
+          nullable: true
         days_on_target_protein:
           type: integer
+          nullable: true
         days_logged:
           type: integer
         current_streak:

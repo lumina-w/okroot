@@ -106,7 +106,7 @@ describe("useScanner", () => {
     server.use(
       http.post(`${API_BASE_URL}/scanner/analyze/`, () =>
         HttpResponse.json(
-          { detail: "Límite mensual alcanzado." },
+          { error: "Límite mensual alcanzado.", detail: "Agotaste tus escaneos." },
           { status: 429 },
         ),
       ),

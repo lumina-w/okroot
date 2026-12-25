@@ -1,6 +1,10 @@
 from django.test import TestCase
 
-from apps.users.utils import calculate_calorie_target, calculate_tdee
+from apps.users.utils import (
+    calculate_calorie_target,
+    calculate_macro_targets,
+    calculate_tdee,
+)
 
 
 class TDEECalculationTest(TestCase):
@@ -43,3 +47,39 @@ class CalorieTargetTest(TestCase):
 
     def test_none_goal(self):
         self.assertEqual(calculate_calorie_target(2000, "none"), 2000)
+
+
+class MacroTargetsTest(TestCase):
+    def test_default_goal(self):
+        self.assertEqual(
+            calculate_macro_targets(60, 1800, "maintain"),
+            {"protein_g": 72, "carbs_g": 225, "fat_g": 68},
+        )
+
+    def test_protein_depends_on_the_goal(self):
+        for goal, protein in (
+            ("build_muscle", 108),
+            ("reduce_fat", 96),
+            ("maintain", 72),
+            ("none", 72),
+        ):
+            with self.subTest(goal=goal):
+                targets = calculate_macro_targets(60, 1800, goal)
+                self.assertEqual(targets["protein_g"], protein)
+
+    def test_protein_is_clamped_to_its_share_of_the_calories(self):
+        light = calculate_macro_targets(40, 2000, "maintain")
+        heavy = calculate_macro_targets(150, 2000, "build_muscle")
+        self.assertEqual(light["protein_g"], 75)  # 15%
+        self.assertEqual(heavy["protein_g"], 150)  # 30%
+
+    def test_diabetes_lowers_carbs_and_raises_fat(self):
+        self.assertEqual(
+            calculate_macro_targets(60, 1800, "maintain", is_diabetica=True),
+            {"protein_g": 72, "carbs_g": 180, "fat_g": 88},
+        )
+
+    def test_none_without_weight_or_calorie_target(self):
+        self.assertIsNone(calculate_macro_targets(None, 1800, "maintain"))
+        self.assertIsNone(calculate_macro_targets(60, None, "maintain"))
+        self.assertIsNone(calculate_macro_targets(60, -10, "maintain"))

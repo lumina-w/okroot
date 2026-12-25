@@ -2,10 +2,12 @@ import base64
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.models import Subscription
@@ -196,6 +198,28 @@ class MonthlyQuotaTests(APITestCase):
             days=40
         )
         sub.save()
+        response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+
+class AnalyzeThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    @patch.dict(ScopedRateThrottle.THROTTLE_RATES, {"scan_analyze": "2/hour"})
+    @patch(PATCH_TARGET, side_effect=mock_analyze())
+    def test_scans_past_the_hourly_rate_return_429_per_user(self, mock_ai):
+        self.client.force_authenticate(user=make_user("throttle@test.com"))
+        codes = [
+            self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json").status_code
+            for _ in range(3)
+        ]
+        self.assertEqual(codes, [201, 201, 429])
+        self.assertEqual(mock_ai.call_count, 2)
+        self.assertEqual(self.client.get(HISTORY_URL).status_code, 200)
+
+        self.client.force_authenticate(user=make_user("throttle2@test.com"))
         response = self.client.post(ANALYZE_URL, VALID_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
 

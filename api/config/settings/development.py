@@ -38,7 +38,11 @@ REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_THROTTLE_CLASSES": [],
     # Views that name their own throttle scope still need a rate.
-    "DEFAULT_THROTTLE_RATES": {"internal": "10000/min", "public_catalog": "10000/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "internal": "10000/min",
+        "public_catalog": "10000/min",
+        "scan_analyze": "10000/min",
+    },
 }
 
 try:

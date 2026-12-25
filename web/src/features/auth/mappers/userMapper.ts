@@ -52,6 +52,13 @@ export function mapUserProfileToUser(
     activityLevel: profile.activity_level,
     tdeeKcal: profile.tdee_kcal,
     dailyCalorieTarget: profile.daily_calorie_target,
+    macroTargets: profile.macro_targets
+      ? {
+          proteinG: profile.macro_targets.protein_g,
+          carbsG: profile.macro_targets.carbs_g,
+          fatG: profile.macro_targets.fat_g,
+        }
+      : null,
     isPro: profile.is_pro,
     preferLocalIngredients: profile.prefer_local_ingredients,
     onboardingComplete: profile.onboarding_complete,

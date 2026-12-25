@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Wheat, Droplet, Milk, Plus, X } from "lucide-react";
 
 import { Alert, BackButton, Button, ConfirmSheet, Input, SelectableCard, StickyBar } from "@/shared/ui";
 import { useAuthStore } from "@/features/auth/stores/auth";
+import { ME_QUERY_KEY } from "@/features/auth/hooks/useAuth";
 import { useTriggers } from "@/features/auth/hooks/useTriggers";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { isApiError } from "@/shared/api";
@@ -57,6 +59,7 @@ const ACTIVITY_LEVEL_OPTIONS: string[] = [
 export default function OnboardingPage() {
   usePageTitle("Configuración inicial");
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
 
   const [step, setStep] = useState(0);
@@ -115,6 +118,9 @@ export default function OnboardingPage() {
           activity_level: activityLevel,
         });
         setUser(updated);
+        // useAuth copies this cache into the store on mount, so a stale entry
+        // would bring back the user without the new targets.
+        queryClient.setQueryData(ME_QUERY_KEY, updated);
       } catch (err) {
         setSubmitError(
           isApiError(err)

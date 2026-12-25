@@ -4,13 +4,18 @@ import re
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.utils import extend_schema_field
 from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 from rest_framework.validators import UniqueTogetherValidator
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.users.models import User, UserTrigger
-from apps.users.utils import calculate_calorie_target, calculate_tdee
+from apps.users.utils import (
+    calculate_calorie_target,
+    calculate_tdee,
+    macro_targets_for_user,
+)
 
 MAX_AVATAR_BYTES = 5 * 1024 * 1024  # 5 MB
 _AVATAR_DATA_URI_RE = re.compile(
@@ -64,7 +69,14 @@ class AppleAuthSerializer(serializers.Serializer):
     )
 
 
+class MacroTargetsSerializer(serializers.Serializer):
+    protein_g = serializers.IntegerField()
+    carbs_g = serializers.IntegerField()
+    fat_g = serializers.IntegerField()
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
+    macro_targets = serializers.SerializerMethodField()
     free_monthly_scan_limit = serializers.SerializerMethodField()
     # False for accounts created through Google/Apple until they set one; the
     # app blocks every screen behind a "create your password" step until then.
@@ -88,6 +100,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "activity_level",
             "tdee_kcal",
             "daily_calorie_target",
+            "macro_targets",
             "is_pro",
             "prefer_local_ingredients",
             "onboarding_complete",
@@ -104,6 +117,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_pro",
             "is_email_verified",
         ]
+
+    @extend_schema_field(MacroTargetsSerializer(allow_null=True))
+    def get_macro_targets(self, obj):
+        return macro_targets_for_user(obj)
 
     def get_free_monthly_scan_limit(self, obj) -> int:
         return FREE_MONTHLY_SCAN_LIMIT

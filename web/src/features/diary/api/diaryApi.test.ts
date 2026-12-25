@@ -138,7 +138,7 @@ describe("diaryApi", () => {
     expect(log).not.toBeNull();
     expect(log?.skinStatus).toBe("clear");
     expect(log?.energyLevel).toBe(4);
-    expect(log?.glucoseMgDl).toBe("95.0");
+    expect(log?.glucoseMgDl).toBe(95);
   });
 
   it("getHealthLog returns null on 404", async () => {

@@ -4,11 +4,12 @@ import type { WeeklyDay } from "@/features/insights/types/insights";
 
 interface WeeklyChartProps {
   days: WeeklyDay[];
-  calorieTarget?: number;
+  /** Without a target the chart shows only what was eaten. */
+  calorieTarget?: number | null;
 }
 
-/** Bar chart of calories per day with a dashed goal line. */
-export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
+/** Bar chart of calories per day, with a dashed line when there is a goal. */
+export function WeeklyChart({ days, calorieTarget = null }: WeeklyChartProps) {
   if (days.length === 0) {
     return (
       <p className="py-6 text-center font-body text-body-sm text-fg-muted">
@@ -20,14 +21,16 @@ export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
   const today = todayIsoDate();
   // Same proportion as the design: goal at ~82% of the chart height.
   const max = Math.max(
-    calorieTarget * (2200 / 1800),
+    1,
+    (calorieTarget ?? 0) * (2200 / 1800),
     ...days.map((d) => d.totalCalories),
   );
-  const targetPct = (calorieTarget / max) * 100;
+  const targetPct =
+    calorieTarget === null ? undefined : (calorieTarget / max) * 100;
 
   const items: BarChartItem[] = days.map((d) => {
     const isToday = d.date === today;
-    const over = d.totalCalories > calorieTarget;
+    const over = calorieTarget !== null && d.totalCalories > calorieTarget;
     return {
       id: d.date,
       label: shortWeekdayLabel(d.date),
@@ -49,9 +52,11 @@ export function WeeklyChart({ days, calorieTarget = 2000 }: WeeklyChartProps) {
         <h3 className="m-0 font-display text-heading-md font-bold text-fg">
           Calorías por día
         </h3>
-        <span className="font-body text-[12.5px] text-fg-muted">
-          Meta {calorieTarget}
-        </span>
+        {calorieTarget !== null && (
+          <span className="font-body text-[12.5px] text-fg-muted">
+            Meta {calorieTarget}
+          </span>
+        )}
       </div>
 
       <BarChart

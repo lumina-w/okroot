@@ -84,7 +84,7 @@ export default function InsightsPage() {
   const goCurrent = () => setWeekAnchor(mondayOfIso());
 
   const isDiabetica = Boolean(user?.isDiabetica);
-  const calorieTarget = user?.dailyCalorieTarget ?? 2000;
+  const calorieTarget = user?.dailyCalorieTarget ?? null;
 
   const errMsg = error
     ? formatApiError(error, "No se pudieron cargar tus estadísticas.")
@@ -182,13 +182,25 @@ export default function InsightsPage() {
               <StatCard
                 label="Promedio"
                 value={fmtInt(weekly.avgCalories)}
-                sub={`kcal al día · meta ${calorieTarget}`}
-                extra={`${weekly.daysOnTargetCalories} de 7 días en meta`}
+                sub={
+                  calorieTarget !== null
+                    ? `kcal al día · meta ${calorieTarget}`
+                    : "kcal al día"
+                }
+                extra={
+                  calorieTarget !== null && weekly.daysOnTargetCalories !== null
+                    ? `${weekly.daysOnTargetCalories} de 7 días en meta`
+                    : undefined
+                }
               />
               <StatCard
                 label="Proteína"
                 value={`${fmtInt(weekly.avgProtein)} g`}
-                sub={`${weekly.daysOnTargetProtein} de 7 días en meta`}
+                sub={
+                  weekly.daysOnTargetProtein !== null
+                    ? `${weekly.daysOnTargetProtein} de 7 días en meta`
+                    : "promedio diario"
+                }
               />
               <StatCard
                 label="Carbohidratos"

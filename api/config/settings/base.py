@@ -89,7 +89,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+# Calendar days (diary, streak, water, weekly market) follow Colombia time. The
+# monthly scan quota is cut in UTC on purpose (apps.payments.services).
+TIME_ZONE = "America/Bogota"
 USE_I18N = True
 USE_TZ = True
 
@@ -109,7 +111,9 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "20/hour",
-        "user": "200/hour",
+        "user": "1000/hour",
+        # Per user on label scans, on top of "user": each one is a paid model call.
+        "scan_analyze": "60/hour",
         # Per Lúmina OS signing key on /internal/ (apps.commercial.views.InternalThrottle).
         "internal": "120/min",
         # Per client IP on the public catalog read at /api/v1/public/.

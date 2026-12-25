@@ -26,6 +26,7 @@ export const fakeProfile: UserProfile = {
   activity_level: "sedentary",
   tdee_kcal: null,
   daily_calorie_target: null,
+  macro_targets: null,
   is_pro: false,
   prefer_local_ingredients: false,
   onboarding_complete: true,
