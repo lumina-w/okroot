@@ -16,9 +16,11 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     ``is_pro`` is the derived ``plan == pro AND status == active`` flag, exposed
     so the frontend doesn't recompute it. ``period_end`` is an alias of
     ``current_period_end`` kept alongside the original for the unified contract.
+    ``can_manage`` says whether the cancel and resume endpoints apply.
     """
 
     is_pro = serializers.BooleanField(read_only=True)
+    can_manage = serializers.BooleanField(read_only=True)
     period_end = serializers.DateTimeField(source="current_period_end", read_only=True)
     scans_limit = serializers.SerializerMethodField()
     scans_remaining = serializers.SerializerMethodField()
@@ -33,6 +35,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
             "is_pro",
             "current_period_end",
             "period_end",
+            "cancel_at_period_end",
+            "can_manage",
             "payment_method",
             "scans_used",
             "scans_limit",
@@ -82,3 +86,9 @@ class SubscriptionResponseSerializer(serializers.Serializer):
 class PaymentErrorResponseSerializer(serializers.Serializer):
     error = serializers.CharField()
     detail = serializers.JSONField()
+
+
+class ProRequiredResponseSerializer(serializers.Serializer):
+    error = serializers.CharField()
+    detail = serializers.CharField()
+    code = serializers.CharField()

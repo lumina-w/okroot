@@ -61,6 +61,8 @@ class Subscription(models.Model):
     external_subscription_id = models.CharField(
         max_length=255, null=True, blank=True, db_index=True
     )
+    # Mirrors Stripe: the plan stays Pro until the period ends, then stops.
+    cancel_at_period_end = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -74,3 +76,14 @@ class Subscription(models.Model):
     @property
     def is_pro(self):
         return self.plan == self.PLAN_PRO and self.status == self.STATUS_ACTIVE
+
+    @property
+    def is_stripe_billed(self):
+        return self.payment_method == self.PAYMENT_STRIPE and (
+            self.external_subscription_id or ""
+        ).startswith("sub_")
+
+    @property
+    def can_manage(self):
+        """Whether the user can cancel or resume the renewal from the app."""
+        return self.is_pro and self.is_stripe_billed

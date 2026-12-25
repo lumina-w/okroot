@@ -38,6 +38,8 @@ from apps.diary.services import (
 )
 from apps.market.serializers import MarketItemSerializer, MarketItemWriteSerializer
 from apps.market.services import get_market_item_for_user
+from apps.payments.permissions import PRO_REQUIRED_ERROR
+from apps.payments.services import get_subscription
 from apps.recipes.models import RecipeFavorite
 from apps.recipes.serializers import (
     RecipeFavoriteSerializer,
@@ -284,7 +286,12 @@ def _handle_health(*, user, payload: dict, idempotency_key: uuid.UUID):
 
 
 def _handle_market(*, user, payload: dict, idempotency_key: uuid.UUID):
-    """update | delete. Creating needs a connection: the week is built online."""
+    """
+    update | delete, Pro only. Creating needs a connection: the week is built
+    online.
+    """
+    if not get_subscription(user).is_pro:
+        raise _OperationError(PRO_REQUIRED_ERROR)
     op = _payload_op(payload, ("update", "delete"))
     if payload.get("backend_id") is None:
         raise _OperationError("backend_id is required.")

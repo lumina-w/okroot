@@ -1,21 +1,21 @@
 """Idempotent first load of the OKroot product catalog.
 
-The copy is the landing's (okroot-page `src/components/Features.astro`,
-`FaqSection.astro` and `src/lib/consts.ts` PRICING) so both say the same until
-the landing reads `/api/v1/public/*`; after the first run Lúmina OS edits the
-records. The free scan quota comes from `apps.payments.constants`, so the
-catalog cannot advertise a limit the app does not apply. `--sync` rewrites the
-seeded records with these values.
+The copy started as the landing's (`page/src/components/Features.astro`,
+`FaqSection.astro`); after the first run Lúmina OS edits the records. The free
+scan quota comes from `apps.payments.constants` and the Pro price from
+`PRO_PRICE_USD`, the same values the app enforces and Stripe charges, so the
+catalog cannot advertise anything else. Each plan lists only what the backend
+gives it.
 
-No price rows are seeded. The landing shows Pro at COP 59,900 a month and COP
-449,000 a year, while the app charges USD 4.99 a month through Stripe
-(`PRO_PRICE_USD`): which one is OKroot's price is the owner's decision (D10,
-LW-STD-IPI DR-14). Until then Pro is seeded as a draft, so no public surface
-shows a price, and Lúmina OS adds the price and activates it once decided.
-FAQs about price, early access and where health data lives are left out for
-the same reason: their landing answers contradict the app or a pending decision.
+Without `--sync` only missing records are created: an existing plan keeps its
+status, price and features. `--sync` rewrites every seeded feature, plan (with
+its prices and feature links) and FAQ with these values; the product profile
+and records with other codes are never touched. FAQs about price, early access
+and where health data lives are left out because their landing answers
+contradict the app or a pending decision.
 """
 
+from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
@@ -23,6 +23,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.catalog.models import (
+    BillingInterval,
     CatalogChangeLog,
     CatalogFaq,
     CatalogFeature,
@@ -38,7 +39,7 @@ from apps.catalog.models import (
     ProductAvailability,
     ProductProfile,
 )
-from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT, STRIPE_CURRENCY
 
 
 def _text(es: str, en: str) -> dict[str, str]:
@@ -223,10 +224,55 @@ INITIAL_FEATURES: list[dict[str, Any]] = [
             "without you doing anything.",
         ),
     ),
+    _feature(
+        "weekly_market",
+        "market",
+        50,
+        ("Mercado semanal", "Weekly market"),
+        (
+            "Tu lista de mercado de la semana, armada con alimentos que puedes comer.",
+            "Your grocery list for the week, built from foods you can eat.",
+        ),
+        (
+            "Cada semana recibes una lista base según tus condiciones. Agrega productos, "
+            "ajusta cantidades y marca lo que ya compraste.",
+            "Every week you get a base list that follows your conditions. Add products, "
+            "adjust quantities and tick off what you already bought.",
+        ),
+    ),
+    _feature(
+        "foods_to_avoid",
+        "scanner",
+        60,
+        ("Alimentos a evitar", "Foods to avoid"),
+        (
+            "Los productos que escaneaste y no te convienen, en un solo lugar.",
+            "The products you scanned that do not suit you, in one place.",
+        ),
+        (
+            "Filtra entre los que no puedes comer y los que piden precaución, y busca por "
+            "producto, marca o ingrediente.",
+            "Filter between those you cannot eat and those that call for caution, and "
+            "search by product, brand or ingredient.",
+        ),
+    ),
 ]
 
-FREE_FEATURES = ["label_scanner", "condition_profile", "offline_diary"]
-PRO_FEATURES = [*FREE_FEATURES, "curated_recipes"]
+FREE_FEATURES = [
+    "label_scanner",
+    "condition_profile",
+    "curated_recipes",
+    "offline_diary",
+]
+PRO_FEATURES = [*FREE_FEATURES, "weekly_market", "foods_to_avoid"]
+
+
+def _pro_price() -> dict[str, Any]:
+    return {
+        "currency": STRIPE_CURRENCY.upper(),
+        "interval": BillingInterval.MONTH,
+        "amount": Decimal(str(settings.PRO_PRICE_USD)),
+    }
 
 
 def _scan_limit(value: int | None) -> list[dict[str, Any]]:
@@ -245,43 +291,45 @@ def _scan_limit(value: int | None) -> list[dict[str, Any]]:
     ]
 
 
-INITIAL_PLANS: list[dict[str, Any]] = [
-    {
-        "code": "free",
-        "status": PlanStatus.ACTIVE,
-        "is_featured": False,
-        "sort_order": 10,
-        "name": _text("Gratis", "Free"),
-        "description": _text(
-            "Versión gratuita permanente. Sin tarjeta, sin caducidad.",
-            "Free forever. No card, no expiry.",
-        ),
-        "badge": None,
-        "pricing_mode": PricingMode.FREE,
-        "prices": [],
-        "limits": _scan_limit(FREE_MONTHLY_SCAN_LIMIT),
-        "feature_codes": FREE_FEATURES,
-        "cta_label": _text("Empezar gratis", "Start for free"),
-    },
-    {
-        "code": "pro",
-        # Draft until the owner sets the price (D10, DR-14): see the module docstring.
-        "status": PlanStatus.DRAFT,
-        "is_featured": True,
-        "sort_order": 20,
-        "name": _text("Pro", "Pro"),
-        "description": _text(
-            "Todo lo de Gratis, sin límite de escaneos.",
-            "Everything in Free, with no scan limit.",
-        ),
-        "badge": None,
-        "pricing_mode": PricingMode.PAID,
-        "prices": [],
-        "limits": _scan_limit(None),
-        "feature_codes": PRO_FEATURES,
-        "cta_label": _text("Pasar a Pro", "Go Pro"),
-    },
-]
+def _initial_plans() -> list[dict[str, Any]]:
+    return [
+        {
+            "code": "free",
+            "status": PlanStatus.ACTIVE,
+            "is_featured": False,
+            "sort_order": 10,
+            "name": _text("Gratis", "Free"),
+            "description": _text(
+                "Versión gratuita permanente. Sin tarjeta, sin caducidad.",
+                "Free forever. No card, no expiry.",
+            ),
+            "badge": None,
+            "pricing_mode": PricingMode.FREE,
+            "prices": [],
+            "limits": _scan_limit(FREE_MONTHLY_SCAN_LIMIT),
+            "feature_codes": FREE_FEATURES,
+            "cta_label": _text("Empezar gratis", "Start for free"),
+        },
+        {
+            "code": "pro",
+            "status": PlanStatus.ACTIVE,
+            "is_featured": True,
+            "sort_order": 20,
+            "name": _text("Pro", "Pro"),
+            "description": _text(
+                "Todo lo de Gratis, sin límite de escaneos, con mercado semanal y alimentos "
+                "a evitar.",
+                "Everything in Free, with no scan limit, plus the weekly market and foods to "
+                "avoid.",
+            ),
+            "badge": None,
+            "pricing_mode": PricingMode.PAID,
+            "prices": [_pro_price()],
+            "limits": _scan_limit(None),
+            "feature_codes": PRO_FEATURES,
+            "cta_label": _text("Pasar a Pro", "Go Pro"),
+        },
+    ]
 
 
 def _faq(
@@ -407,7 +455,7 @@ class Command(BaseCommand):
             features[item["code"]] = feature
             counts["features"] += was_created
 
-        for item in INITIAL_PLANS:
+        for item in _initial_plans():
             defaults = {
                 key: value
                 for key, value in item.items()

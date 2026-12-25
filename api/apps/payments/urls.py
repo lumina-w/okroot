@@ -18,4 +18,14 @@ urlpatterns = [
         views.SubscriptionView.as_view(),
         name="payments-subscription",
     ),
+    path(
+        "subscription/cancel/",
+        views.SubscriptionCancelView.as_view(),
+        name="payments-subscription-cancel",
+    ),
+    path(
+        "subscription/resume/",
+        views.SubscriptionResumeView.as_view(),
+        name="payments-subscription-resume",
+    ),
 ]

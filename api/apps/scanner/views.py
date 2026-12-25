@@ -1,21 +1,30 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
+from apps.payments.permissions import IsPro
+from apps.payments.serializers import ProRequiredResponseSerializer
 from apps.payments.services import ScanQuotaExceeded, check_scan_quota
 from apps.scanner.models import ScanEntry
 from apps.scanner.serializers import (
+    AvoidFoodsPageSerializer,
+    AvoidFoodsQuerySerializer,
     ScanEntryCreateSerializer,
     ScanEntryResponseSerializer,
     ScanEntrySerializer,
 )
-from apps.scanner.services import analyze_scan_image
+from apps.scanner.services import (
+    analyze_scan_image,
+    avoid_foods_for_user,
+    count_avoid_foods,
+)
 
 
 class ScanHistoryPagination(PageNumberPagination):
@@ -101,6 +110,39 @@ class ScanHistoryView(APIView):
         page = paginator.paginate_queryset(queryset, request)
         serializer = ScanEntrySerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
+
+
+class AvoidFoodsView(APIView):
+    permission_classes = [IsAuthenticated, IsPro]
+
+    @extend_schema(
+        parameters=[
+            AvoidFoodsQuerySerializer,
+            OpenApiParameter("page", int, description="Page number."),
+        ],
+        responses={
+            200: AvoidFoodsPageSerializer,
+            400: None,
+            403: ProRequiredResponseSerializer,
+        },
+        summary="List the scanned foods the user should avoid (Pro)",
+    )
+    def get(self, request):
+        query = AvoidFoodsQuerySerializer(data=request.query_params)
+        if not query.is_valid():
+            return Response(
+                {"error": "Filtro inválido.", "detail": query.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        paginator = ScanHistoryPagination()
+        page = paginator.paginate_queryset(
+            avoid_foods_for_user(request.user, **query.validated_data), request
+        )
+        response = paginator.get_paginated_response(
+            ScanEntrySerializer(page, many=True).data
+        )
+        response.data["counts"] = count_avoid_foods(request.user)
+        return response
 
 
 class ScanEntryDetailView(APIView):

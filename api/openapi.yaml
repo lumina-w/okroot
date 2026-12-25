@@ -1037,6 +1037,12 @@ paths:
                 items:
                   $ref: '#/components/schemas/WeeklyMarketResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
+          description: ''
   /api/market/base/:
     get:
       operationId: market_base_retrieve
@@ -1050,6 +1056,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BaseFoodListResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
           description: ''
   /api/market/items/:
     post:
@@ -1075,6 +1087,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MarketItemResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
           description: ''
   /api/market/items/{id}/:
     put:
@@ -1107,6 +1125,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MarketItemResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
+          description: ''
     patch:
       operationId: market_items_partial_update
       parameters:
@@ -1137,6 +1161,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/MarketItemResponse'
           description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
+          description: ''
     delete:
       operationId: market_items_destroy
       parameters:
@@ -1152,6 +1182,12 @@ paths:
       responses:
         '204':
           description: No response body
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
+          description: ''
   /api/market/regenerate/:
     post:
       operationId: market_regenerate_create
@@ -1165,6 +1201,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WeeklyMarketResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
           description: ''
   /api/payments/checkout/stripe/:
     post:
@@ -1201,6 +1243,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaymentErrorResponse'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
         '502':
           content:
             application/json:
@@ -1222,6 +1270,60 @@ paths:
               schema:
                 $ref: '#/components/schemas/SubscriptionResponse'
           description: ''
+  /api/payments/subscription/cancel/:
+    post:
+      operationId: payments_subscription_cancel_create
+      summary: Cancel the Pro renewal at the end of the period
+      tags:
+      - payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+  /api/payments/subscription/resume/:
+    post:
+      operationId: payments_subscription_resume_create
+      summary: Resume a cancelled Pro renewal
+      tags:
+      - payments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionResponse'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentErrorResponse'
+          description: ''
   /api/payments/webhook/stripe/:
     post:
       operationId: payments_webhook_stripe_create
@@ -1235,6 +1337,8 @@ paths:
         '200':
           description: No response body
         '400':
+          description: No response body
+        '500':
           description: No response body
   /api/recipes/:
     get:
@@ -1579,6 +1683,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/ScanEntryResponse'
           description: ''
+  /api/scanner/avoid/:
+    get:
+      operationId: scanner_avoid_retrieve
+      summary: List the scanned foods the user should avoid (Pro)
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: Page number.
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: verdict
+        schema:
+          enum:
+          - 'no'
+          - caution
+          - ''
+          type: string
+        description: |-
+          * `no` - no
+          * `caution` - caution
+      tags:
+      - scanner
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvoidFoodsPage'
+          description: ''
+        '400':
+          description: No response body
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProRequiredResponse'
+          description: ''
   /api/scanner/history/:
     get:
       operationId: scanner_history_list
@@ -1732,6 +1880,44 @@ components:
       required:
       - identity_token
       - nonce
+    AvoidFoodsCounts:
+      type: object
+      properties:
+        all:
+          type: integer
+        'no':
+          type: integer
+        caution:
+          type: integer
+      required:
+      - all
+      - caution
+      - 'no'
+    AvoidFoodsPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanEntry'
+        counts:
+          $ref: '#/components/schemas/AvoidFoodsCounts'
+      required:
+      - count
+      - counts
+      - next
+      - previous
+      - results
     BaseFood:
       type: object
       properties:
@@ -2731,6 +2917,19 @@ components:
       required:
       - idempotency_key
       - type
+    ProRequiredResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+        code:
+          type: string
+      required:
+      - code
+      - detail
+      - error
     Recipe:
       type: object
       properties:
@@ -3423,6 +3622,7 @@ components:
         ``is_pro`` is the derived ``plan == pro AND status == active`` flag, exposed
         so the frontend doesn't recompute it. ``period_end`` is an alias of
         ``current_period_end`` kept alongside the original for the unified contract.
+        ``can_manage`` says whether the cancel and resume endpoints apply.
       properties:
         plan:
           allOf:
@@ -3443,6 +3643,12 @@ components:
         period_end:
           type: string
           format: date-time
+          readOnly: true
+        cancel_at_period_end:
+          type: boolean
+          readOnly: true
+        can_manage:
+          type: boolean
           readOnly: true
         payment_method:
           readOnly: true
@@ -3469,6 +3675,8 @@ components:
           format: date-time
           readOnly: true
       required:
+      - can_manage
+      - cancel_at_period_end
       - current_period_end
       - is_pro
       - payment_method

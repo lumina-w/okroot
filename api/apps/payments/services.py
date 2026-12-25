@@ -6,7 +6,8 @@ orchestrate. External SDK calls are wrapped so they can be mocked in tests
 
 Money flow, in short:
     checkout  -> provider hosted page -> user pays -> provider webhook
-    webhook   -> verify signature -> activate_pro() -> user is Pro
+    webhook   -> verify signature -> activate Pro -> user is Pro
+    cancel    -> Stripe stops renewing -> Pro until the period ends
     expiry    -> downgrade_expired_subscriptions() (cron) -> back to free
 """
 
@@ -20,11 +21,15 @@ from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from stripe import InvalidRequestError
 
 from apps.payments.constants import (
     FREE_MONTHLY_SCAN_LIMIT,
     PRO_PERIOD_DAYS,
     STRIPE_CURRENCY,
+    STRIPE_ENDED_STATUSES,
+    STRIPE_PAID_STATUSES,
+    STRIPE_TIMEOUT_SECONDS,
 )
 from apps.payments.models import Subscription
 
@@ -37,6 +42,14 @@ class ScanQuotaExceeded(Exception):
     """Raised when a free-tier user has used their monthly scan allowance."""
 
 
+class AlreadyPro(Exception):
+    """Raised when an account that is already Pro asks for a checkout."""
+
+
+class SubscriptionNotManageable(Exception):
+    """Raised when there is no active Stripe subscription to cancel or resume."""
+
+
 # ---------------------------------------------------------------------------
 # SDK clients (thin wrappers so tests can patch them)
 # ---------------------------------------------------------------------------
@@ -44,7 +57,22 @@ class ScanQuotaExceeded(Exception):
 
 def _stripe():
     stripe.api_key = settings.STRIPE_SECRET_KEY
+    if stripe.default_http_client is None:
+        stripe.default_http_client = stripe.RequestsClient(
+            timeout=STRIPE_TIMEOUT_SECONDS
+        )
     return stripe
+
+
+def _as_dict(stripe_object):
+    # stripe>=15 returns StripeObject instances, which have no ``.get``.
+    if hasattr(stripe_object, "to_dict"):
+        return stripe_object.to_dict()
+    return stripe_object
+
+
+def _fetch_stripe_subscription(subscription_id):
+    return _as_dict(_stripe().Subscription.retrieve(subscription_id))
 
 
 def _pro_price_cents():
@@ -70,6 +98,18 @@ def get_subscription(user):
         },
     )
     return subscription
+
+
+def _lock_subscription(user):
+    """Return ``user``'s row locked. Call inside a transaction."""
+    get_subscription(user)
+    return Subscription.objects.select_for_update().get(user=user)
+
+
+def _set_user_pro(user, is_pro):
+    if user.is_pro != is_pro:
+        user.is_pro = is_pro
+        user.save(update_fields=["is_pro"])
 
 
 # ---------------------------------------------------------------------------
@@ -186,19 +226,23 @@ def refund_scan_quota(user):
     )
 
 
+def _default_period():
+    now = timezone.now()
+    return now, now + timedelta(days=PRO_PERIOD_DAYS)
+
+
+@transaction.atomic
 def activate_pro(*, user, payment_method, external_subscription_id):
     """Flip ``user`` to an active Pro subscription for one billing period.
 
-    Idempotent by ``external_subscription_id``: a webhook redelivered with an
-    id already recorded on an active Pro subscription is a no-op, so paying
-    once never grants two periods. Mirrors the plan onto ``User.is_pro`` (a
-    user-facing cache exposed in the profile); the scanner quota itself keys
-    off ``Subscription.is_pro`` via ``check_scan_quota``.
+    Idempotent by ``external_subscription_id``: an id already on the row never
+    grants a period again, not even after it ended (renewals go through
+    ``renew_stripe_subscription``).
     """
-    subscription = get_subscription(user)
+    subscription = _lock_subscription(user)
 
     if (
-        subscription.is_pro
+        external_subscription_id
         and subscription.external_subscription_id == external_subscription_id
     ):
         logger.info(
@@ -208,18 +252,37 @@ def activate_pro(*, user, payment_method, external_subscription_id):
         )
         return subscription
 
-    now = timezone.now()
+    return _grant_pro(
+        subscription,
+        user=user,
+        payment_method=payment_method,
+        external_subscription_id=external_subscription_id,
+        period=_default_period(),
+    )
+
+
+def _grant_pro(
+    subscription,
+    *,
+    user,
+    payment_method,
+    external_subscription_id,
+    period,
+    cancel_at_period_end=False,
+):
+    """Write an active Pro plan on the locked row.
+
+    Mirrors the plan onto ``User.is_pro`` (a user-facing cache exposed in the
+    profile); the backend itself keys off ``Subscription.is_pro``.
+    """
     subscription.plan = Subscription.PLAN_PRO
     subscription.status = Subscription.STATUS_ACTIVE
     subscription.payment_method = payment_method
     subscription.external_subscription_id = external_subscription_id
-    subscription.current_period_start = now
-    subscription.current_period_end = now + timedelta(days=PRO_PERIOD_DAYS)
+    subscription.current_period_start, subscription.current_period_end = period
+    subscription.cancel_at_period_end = cancel_at_period_end
     subscription.save()
-
-    if not user.is_pro:
-        user.is_pro = True
-        user.save(update_fields=["is_pro"])
+    _set_user_pro(user, True)
 
     logger.info(
         "payments.activate.success user=%s method=%s external_id=%s period_end=%s",
@@ -240,8 +303,12 @@ def create_stripe_checkout(*, user, plan):
     """Create a Stripe Checkout Session and return its hosted URL.
 
     ``client_reference_id`` carries our user id for the webhook. Uses a
-    recurring monthly USD price so Stripe handles renewal billing.
+    recurring monthly USD price so Stripe handles renewal billing. Raises
+    ``AlreadyPro`` instead of selling a second subscription.
     """
+    if get_subscription(user).is_pro:
+        raise AlreadyPro()
+
     client = _stripe()
     session = client.checkout.Session.create(
         mode="subscription",
@@ -294,47 +361,37 @@ def verify_and_parse_stripe_event(*, payload, sig_header):
         event = client.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
         )
-        # stripe>=15 returns StripeObject instances that are not dicts, so
-        # nested ``.get`` calls in process_stripe_webhook would raise.
-        return event.to_dict() if hasattr(event, "to_dict") else event
+        return _as_dict(event)
     except Exception as exc:  # ValueError (bad payload) or SignatureVerificationError
         logger.warning("payments.webhook.stripe.invalid_signature error=%s", exc)
         return None
 
 
+@transaction.atomic
 def process_stripe_webhook(*, event):
-    """Act on a verified Stripe event.
+    """Act on a verified Stripe event, all or nothing.
 
     ``checkout.session.completed`` grants Pro, ``invoice.paid`` extends it to
-    the period Stripe just billed; failure events are logged only.
-    The session's ``client_reference_id`` (or metadata) maps back to our user.
+    the period Stripe just billed, and ``customer.subscription.updated`` /
+    ``.deleted`` mirror a cancellation. Stripe does not guarantee the order of
+    events, so where order matters the handlers read the subscription's current
+    state from Stripe instead of trusting the event's snapshot. An exception
+    must reach the view, whose 500 makes Stripe retry.
     """
-    event_type = event.get("type") if isinstance(event, dict) else event["type"]
+    event_type = event["type"]
     data_object = event["data"]["object"]
 
     if event_type == "checkout.session.completed":
-        user_id = data_object.get("client_reference_id") or (
-            data_object.get("metadata") or {}
-        ).get("user_id")
-        user = User.objects.filter(pk=user_id).first()
-        if user is None:
-            logger.warning(
-                "payments.webhook.stripe.no_user event=%s ref=%s",
-                event_type,
-                user_id,
-            )
-            return None
-        external_id = str(
-            data_object.get("subscription") or data_object.get("id") or ""
-        )
-        return activate_pro(
-            user=user,
-            payment_method=Subscription.PAYMENT_STRIPE,
-            external_subscription_id=external_id,
-        )
+        return _complete_stripe_checkout(data_object)
 
     if event_type == "invoice.paid":
         return renew_stripe_subscription(invoice=data_object)
+
+    if event_type == "customer.subscription.updated":
+        return _sync_stripe_subscription(data_object["id"])
+
+    if event_type == "customer.subscription.deleted":
+        return _sync_stripe_subscription(data_object["id"], ended=True)
 
     if event_type in ("charge.failed", "invoice.payment_failed"):
         logger.info("payments.webhook.stripe.payment_failed event=%s", event_type)
@@ -342,6 +399,181 @@ def process_stripe_webhook(*, event):
 
     logger.info("payments.webhook.stripe.unhandled event=%s", event_type)
     return None
+
+
+def _stripe_id(value):
+    """Id of a Stripe reference, which can arrive expanded into an object."""
+    if isinstance(value, dict):
+        value = value.get("id")
+    return str(value or "")
+
+
+def _user_from_reference(user_id):
+    try:
+        return User.objects.filter(pk=user_id).first() if user_id else None
+    except (TypeError, ValueError):  # a reference that is not ours
+        return None
+
+
+def _complete_stripe_checkout(session):
+    user_id = session.get("client_reference_id") or (session.get("metadata") or {}).get(
+        "user_id"
+    )
+    user = _user_from_reference(user_id)
+    if user is None:
+        logger.warning("payments.webhook.stripe.checkout_no_user ref=%s", user_id)
+        return None
+
+    subscription_id = _stripe_id(session.get("subscription"))
+    if not subscription_id:
+        logger.warning(
+            "payments.webhook.stripe.checkout_no_subscription user=%s session=%s",
+            user.pk,
+            session.get("id"),
+        )
+        return None
+
+    subscription = _lock_subscription(user)
+    if subscription.external_subscription_id == subscription_id:
+        logger.info(
+            "payments.activate.duplicate user=%s external_id=%s",
+            user.pk,
+            subscription_id,
+        )
+        return subscription
+
+    state = _fetch_stripe_subscription(subscription_id)
+    adopted = _adopt_stripe_subscription(
+        subscription,
+        user=user,
+        state=state,
+        period=_stripe_item_period(state) or _default_period(),
+    )
+    # Paid from a checkout left open while the account was being deleted.
+    if adopted is not None and user.deletion_requested_at:
+        _set_stripe_renewal(adopted, cancel=True)
+    return adopted
+
+
+def _adopt_stripe_subscription(subscription, *, user, state, period):
+    """Record a paid Stripe subscription on the locked row, or return None.
+
+    One that is not paid up grants nothing. When the account already has
+    another subscription in force the current one is kept: the customer is
+    paying twice, and only a person can decide which one to refund.
+    """
+    subscription_id = state["id"]
+    if state.get("status") not in STRIPE_PAID_STATUSES:
+        logger.info(
+            "payments.webhook.stripe.not_active user=%s subscription=%s status=%s",
+            user.pk,
+            subscription_id,
+            state.get("status"),
+        )
+        return None
+
+    if (
+        subscription.can_manage
+        and subscription.external_subscription_id != subscription_id
+        and subscription.current_period_end
+        and subscription.current_period_end > timezone.now()
+    ):
+        logger.error(
+            "payments.stripe.second_subscription user=%s current=%s duplicate=%s "
+            "action=cancel_and_refund_in_stripe",
+            user.pk,
+            subscription.external_subscription_id,
+            subscription_id,
+        )
+        return None
+
+    return _grant_pro(
+        subscription,
+        user=user,
+        payment_method=Subscription.PAYMENT_STRIPE,
+        external_subscription_id=subscription_id,
+        period=period,
+        cancel_at_period_end=_stripe_ends_with_period(state),
+    )
+
+
+def _sync_stripe_subscription(subscription_id, *, ended=False):
+    """Mirror a cancellation made or undone in Stripe.
+
+    Only the account whose current subscription is ``subscription_id`` is
+    touched, so events of a replaced one are ignored. ``ended`` needs no lookup
+    because a deleted subscription never comes back. The period is left to
+    ``invoice.paid``: Stripe moves it forward before the renewal is paid.
+    """
+    subscription = (
+        Subscription.objects.select_for_update()
+        .filter(external_subscription_id=subscription_id)
+        .first()
+    )
+    if subscription is None:
+        logger.info(
+            "payments.webhook.stripe.subscription_ignored subscription=%s",
+            subscription_id,
+        )
+        return None
+
+    if ended:
+        return _end_subscription(subscription)
+    state = _fetch_stripe_subscription(subscription_id)
+    if state.get("status") in STRIPE_ENDED_STATUSES:
+        return _end_subscription(subscription)
+
+    ends_with_period = subscription.is_pro and _stripe_ends_with_period(state)
+    if subscription.cancel_at_period_end != ends_with_period:
+        subscription.cancel_at_period_end = ends_with_period
+        subscription.save(update_fields=["cancel_at_period_end", "updated_at"])
+    return subscription
+
+
+def _end_subscription(subscription):
+    """Return the locked row to free because Stripe ended the subscription."""
+    subscription.plan = Subscription.PLAN_FREE
+    subscription.status = Subscription.STATUS_CANCELLED
+    subscription.cancel_at_period_end = False
+    subscription.save(
+        update_fields=["plan", "status", "cancel_at_period_end", "updated_at"]
+    )
+    _set_user_pro(subscription.user, False)
+    logger.info(
+        "payments.subscription.ended user=%s external_id=%s",
+        subscription.user_id,
+        subscription.external_subscription_id,
+    )
+    return subscription
+
+
+def _stripe_item_period(state):
+    """Current ``(start, end)`` of a Stripe subscription, or None.
+
+    Current API versions keep it on the items; older ones on the subscription.
+    """
+    items = (state.get("items") or {}).get("data") or []
+    for source in (*items, state):
+        start = source.get("current_period_start")
+        end = source.get("current_period_end")
+        if start and end:
+            return (
+                datetime.fromtimestamp(start, tz=UTC),
+                datetime.fromtimestamp(end, tz=UTC),
+            )
+    return None
+
+
+def _stripe_ends_with_period(state):
+    """Whether Stripe will end the subscription instead of renewing it.
+
+    A cancellation can also be stored as a ``cancel_at`` date.
+    """
+    if state.get("cancel_at_period_end"):
+        return True
+    cancel_at = state.get("cancel_at")
+    period = _stripe_item_period(state)
+    return bool(cancel_at and period and cancel_at <= period[1].timestamp())
 
 
 def _stripe_invoice_subscription(invoice):
@@ -354,10 +586,8 @@ def _stripe_invoice_subscription(invoice):
     parent = (invoice.get("parent") or {}).get("subscription_details") or {}
     legacy = invoice.get("subscription_details") or {}
     subscription_id = parent.get("subscription") or invoice.get("subscription")
-    if isinstance(subscription_id, dict):
-        subscription_id = subscription_id.get("id")
     metadata = parent.get("metadata") or legacy.get("metadata") or {}
-    return str(subscription_id or ""), metadata
+    return _stripe_id(subscription_id), metadata
 
 
 def _stripe_invoice_period(invoice):
@@ -381,8 +611,7 @@ def _stripe_invoice_user(subscription_id, metadata):
     )
     if local is not None:
         return local.user
-    user_id = metadata.get("user_id")
-    return User.objects.filter(pk=user_id).first() if user_id else None
+    return _user_from_reference(metadata.get("user_id"))
 
 
 def renew_stripe_subscription(*, invoice):
@@ -393,7 +622,8 @@ def renew_stripe_subscription(*, invoice):
     only keep or move the end forward, never grant extra time; one whose
     period already ended is ignored. Reactivates a
     subscription the expiry cron already downgraded (Stripe can bill a little
-    after our local window closed). A user pending account deletion is never
+    after our local window closed), once Stripe confirms it is still active, so
+    a late invoice never revives a cancelled one. A user pending account deletion is never
     renewed: their renewal was cancelled and the account is about to go.
     """
     subscription_id, metadata = _stripe_invoice_subscription(invoice)
@@ -423,13 +653,19 @@ def renew_stripe_subscription(*, invoice):
         return None
 
     with transaction.atomic():
-        get_subscription(user)
-        subscription = Subscription.objects.select_for_update().get(user=user)
+        subscription = _lock_subscription(user)
         same = subscription.external_subscription_id == subscription_id
+        if not (same and subscription.is_pro):
+            state = _fetch_stripe_subscription(subscription_id)
+            if state.get("status") == "incomplete":
+                # Paid but not switched to active yet: let Stripe retry.
+                raise RuntimeError(f"{subscription_id} is still incomplete")
+            return _adopt_stripe_subscription(
+                subscription, user=user, state=state, period=period
+            )
+
         if (
-            same
-            and subscription.is_pro
-            and subscription.current_period_end
+            subscription.current_period_end
             and subscription.current_period_end >= period_end
         ):
             logger.info(
@@ -439,17 +675,11 @@ def renew_stripe_subscription(*, invoice):
             )
             return subscription
 
-        subscription.plan = Subscription.PLAN_PRO
-        subscription.status = Subscription.STATUS_ACTIVE
-        subscription.payment_method = Subscription.PAYMENT_STRIPE
-        subscription.external_subscription_id = subscription_id
         subscription.current_period_start = period_start
         subscription.current_period_end = period_end
-        subscription.save()
-
-    if not user.is_pro:
-        user.is_pro = True
-        user.save(update_fields=["is_pro"])
+        subscription.save(
+            update_fields=["current_period_start", "current_period_end", "updated_at"]
+        )
 
     logger.info(
         "payments.webhook.stripe.renewed user=%s subscription=%s period_end=%s",
@@ -483,12 +713,13 @@ def downgrade_expired_subscriptions():
     for subscription in expired:
         subscription.plan = Subscription.PLAN_FREE
         subscription.status = Subscription.STATUS_EXPIRED
-        subscription.save(update_fields=["plan", "status", "updated_at"])
+        subscription.cancel_at_period_end = False
+        subscription.save(
+            update_fields=["plan", "status", "cancel_at_period_end", "updated_at"]
+        )
 
         user = subscription.user
-        if user.is_pro:
-            user.is_pro = False
-            user.save(update_fields=["is_pro"])
+        _set_user_pro(user, False)
 
         _notify_expired(user)
         count += 1
@@ -519,35 +750,76 @@ def _notify_expired(user):
 
 
 # ---------------------------------------------------------------------------
-# Account deletion
+# Cancel and resume the renewal
 # ---------------------------------------------------------------------------
 
 
-def cancel_stripe_renewal(user):
-    """Stop future Stripe charges for ``user`` without refunding the period.
+def _set_stripe_renewal(subscription, *, cancel):
+    """Stop or restore the renewal in Stripe and on the locked row.
 
-    Sets ``cancel_at_period_end`` on the Stripe subscription, so the paid
-    period runs out and Stripe never bills the card again. A no-op for free
-    users, manually granted Pro and rows without a Stripe
-    subscription id. Returns True when Stripe was called.
+    A subscription Stripe already ended cannot be changed: the row returns to
+    free instead. Any other ``stripe.StripeError`` is raised.
+    """
+    subscription_id = subscription.external_subscription_id
+    client = _stripe()
+    try:
+        state = client.Subscription.modify(subscription_id, cancel_at_period_end=cancel)
+        if not cancel and _as_dict(state).get("cancel_at"):
+            client.Subscription.modify(subscription_id, cancel_at="")
+    except InvalidRequestError:
+        status = _fetch_stripe_subscription(subscription_id).get("status")
+        if status not in STRIPE_ENDED_STATUSES:
+            raise
+        _end_subscription(subscription)
+        return
+
+    subscription.cancel_at_period_end = cancel
+    subscription.save(update_fields=["cancel_at_period_end", "updated_at"])
+    logger.info(
+        "payments.stripe.renewal_%s user=%s external_id=%s",
+        "cancelled" if cancel else "resumed",
+        subscription.user_id,
+        subscription_id,
+    )
+
+
+def set_subscription_renewal(user, *, cancel):
+    """Cancel or resume ``user``'s Pro renewal; Pro stays until the period ends.
+
+    Repeating a request is safe: Stripe accepts the same value again. Raises
+    ``SubscriptionNotManageable`` without an active Stripe subscription, and
+    ``stripe.StripeError`` when the call fails.
+    """
+    with transaction.atomic():
+        subscription = _lock_subscription(user)
+        if subscription.can_manage:
+            _set_stripe_renewal(subscription, cancel=cancel)
+    # Outside the block: finding out that Stripe ended it must be saved.
+    if not subscription.can_manage:
+        raise SubscriptionNotManageable()
+    return subscription
+
+
+def cancel_stripe_renewal(user):
+    """Stop future Stripe charges before an account is deleted.
+
+    The paid period runs out without a refund. Unlike the user's own
+    cancellation it also covers a plan our cron expired, because Stripe may
+    still be retrying its payment. A no-op for free users, manually granted Pro
+    and subscriptions that already ended. Returns True when Stripe was called.
 
     Raises ``stripe.StripeError`` when the call fails, so the caller can abort
     the deletion instead of leaving an orphaned recurring charge.
     """
-    subscription = Subscription.objects.filter(user=user).first()
-    if (
-        subscription is None
-        or subscription.payment_method != Subscription.PAYMENT_STRIPE
-        or not (subscription.external_subscription_id or "").startswith("sub_")
-    ):
-        return False
-
-    _stripe().Subscription.modify(
-        subscription.external_subscription_id, cancel_at_period_end=True
-    )
-    logger.info(
-        "payments.stripe.renewal_cancelled user=%s external_id=%s",
-        user.pk,
-        subscription.external_subscription_id,
-    )
+    with transaction.atomic():
+        subscription = (
+            Subscription.objects.select_for_update().filter(user=user).first()
+        )
+        if (
+            subscription is None
+            or not subscription.is_stripe_billed
+            or subscription.status == Subscription.STATUS_CANCELLED
+        ):
+            return False
+        _set_stripe_renewal(subscription, cancel=True)
     return True

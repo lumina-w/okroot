@@ -20,6 +20,41 @@ def make_user(email="svc@test.com", **kwargs):
     )
 
 
+def stripe_state(subscription_id, *, status="active", days=30, **fields):
+    """A Stripe subscription as the API returns it, with the period on the item."""
+    now = int(timezone.now().timestamp())
+    return {
+        "id": subscription_id,
+        "status": status,
+        "cancel_at_period_end": False,
+        "cancel_at": None,
+        "items": {
+            "data": [
+                {
+                    "current_period_start": now,
+                    "current_period_end": now + days * 86400,
+                }
+            ]
+        },
+        **fields,
+    }
+
+
+class FakeStripeMixin:
+    """Serves ``self.stripe_states`` as the current state held by Stripe."""
+
+    def setUp(self):
+        super().setUp()
+        self.stripe_states = {}
+        patcher = patch("apps.payments.services._stripe")
+        self.stripe = patcher.start().return_value
+        self.addCleanup(patcher.stop)
+        self.stripe.Subscription.retrieve.side_effect = self.stripe_states.__getitem__
+
+    def stripe_has(self, subscription_id, **fields):
+        self.stripe_states[subscription_id] = stripe_state(subscription_id, **fields)
+
+
 class GetSubscriptionTests(TestCase):
     def test_returns_existing(self):
         user = make_user()
@@ -239,15 +274,15 @@ class StripeCheckoutTests(TestCase):
         self.assertEqual(url, "https://checkout.stripe.com/xyz")
 
 
-class StripeWebhookProcessTests(TestCase):
+class StripeWebhookProcessTests(FakeStripeMixin, TestCase):
     @override_settings(STRIPE_WEBHOOK_SECRET="whsec_test")
-    @patch("apps.payments.services.stripe")
-    def test_invalid_signature_returns_none(self, mock_stripe):
-        mock_stripe.Webhook.construct_event.side_effect = Exception("bad sig")
+    def test_invalid_signature_returns_none(self):
+        self.stripe.Webhook.construct_event.side_effect = Exception("bad sig")
         event = services.verify_and_parse_stripe_event(payload=b"{}", sig_header="bad")
         self.assertIsNone(event)
 
     def test_checkout_completed_activates_pro(self):
+        self.stripe_has("sub_stripe_1", days=31)
         user = make_user()
         event = {
             "type": "checkout.session.completed",
@@ -262,6 +297,12 @@ class StripeWebhookProcessTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.is_pro)
         self.assertEqual(user.subscription.payment_method, Subscription.PAYMENT_STRIPE)
+        self.assertEqual(
+            int(user.subscription.current_period_end.timestamp()),
+            self.stripe_states["sub_stripe_1"]["items"]["data"][0][
+                "current_period_end"
+            ],
+        )
 
     def test_failed_charge_is_noop(self):
         user = make_user()
@@ -327,8 +368,9 @@ def stripe_invoice(subscription_id, start, end, *, metadata=None, legacy=False):
     return {"type": "invoice.paid", "data": {"object": invoice}}
 
 
-class StripeRenewalTests(TestCase):
+class StripeRenewalTests(FakeStripeMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.user = make_user("renew@test.com")
         self.now = timezone.now().replace(microsecond=0)
 
@@ -381,6 +423,7 @@ class StripeRenewalTests(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_pro)
 
+        self.stripe_has("sub_renew")
         end = self.now + timedelta(days=30)
         services.process_stripe_webhook(
             event=stripe_invoice("sub_renew", self.now, end)
@@ -392,6 +435,7 @@ class StripeRenewalTests(TestCase):
         self.assertTrue(self.user.is_pro)
 
     def test_invoice_before_checkout_activates_by_metadata(self):
+        self.stripe_has("sub_first")
         end = self.now + timedelta(days=31)
         services.process_stripe_webhook(
             event=stripe_invoice(
@@ -439,14 +483,163 @@ class StripeRenewalTests(TestCase):
         sub.refresh_from_db()
         self.assertEqual(sub.current_period_end, before)
 
-    @patch("apps.payments.services.stripe")
-    def test_checkout_copies_user_id_onto_subscription(self, mock_stripe):
-        mock_stripe.checkout.Session.create.return_value = {
+    def test_checkout_copies_user_id_onto_subscription(self):
+        self.stripe.checkout.Session.create.return_value = {
             "url": "https://checkout.stripe.com/xyz",
             "id": "cs_1",
         }
         services.create_stripe_checkout(user=self.user, plan="pro")
-        kwargs = mock_stripe.checkout.Session.create.call_args.kwargs
+        kwargs = self.stripe.checkout.Session.create.call_args.kwargs
         self.assertEqual(
             kwargs["subscription_data"], {"metadata": {"user_id": str(self.user.id)}}
+        )
+
+
+def event(event_type, **data_object):
+    return {"type": event_type, "data": {"object": data_object}}
+
+
+class StripeSubscriptionEventTests(FakeStripeMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = make_user("events@test.com")
+        self.now = timezone.now().replace(microsecond=0)
+
+    def process(self, event_type, **data_object):
+        return services.process_stripe_webhook(event=event(event_type, **data_object))
+
+    def checkout(self, subscription_id):
+        return self.process(
+            "checkout.session.completed",
+            id="cs_1",
+            client_reference_id=str(self.user.pk),
+            subscription=subscription_id,
+        )
+
+    def invoice(self, subscription_id):
+        return services.process_stripe_webhook(
+            event=stripe_invoice(
+                subscription_id,
+                self.now,
+                self.now + timedelta(days=31),
+                metadata={"user_id": str(self.user.pk)},
+            )
+        )
+
+    def subscribe(self, subscription_id="sub_1"):
+        self.stripe_has(subscription_id)
+        self.checkout(subscription_id)
+        return self.row()
+
+    def row(self):
+        self.user.refresh_from_db()
+        row = Subscription.objects.get(user=self.user)
+        self.assertEqual(self.user.is_pro, row.is_pro)
+        return row
+
+    def test_updated_mirrors_the_state_stripe_has_now(self):
+        end = self.subscribe().current_period_end
+        self.stripe_has("sub_1", cancel_at_period_end=True, days=60)
+        self.process("customer.subscription.updated", id="sub_1")
+        row = self.row()
+        self.assertTrue(row.is_pro)
+        self.assertTrue(row.cancel_at_period_end)
+        # Stripe advances the period before the renewal is paid.
+        self.assertEqual(row.current_period_end, end)
+
+    def test_older_updated_event_does_not_undo_newer_state(self):
+        self.subscribe()
+        self.stripe_has("sub_1", cancel_at_period_end=False)
+        self.process(
+            "customer.subscription.updated", id="sub_1", cancel_at_period_end=True
+        )
+        self.assertFalse(self.row().cancel_at_period_end)
+
+    def test_cancel_at_the_end_of_the_period_counts_as_cancelled(self):
+        self.subscribe()
+        self.stripe_has("sub_1")
+        state = self.stripe_states["sub_1"]
+        end = state["items"]["data"][0]["current_period_end"]
+        for cancel_at, expected in ((end, True), (end + 1, False)):
+            state["cancel_at"] = cancel_at
+            self.process("customer.subscription.updated", id="sub_1")
+            self.assertEqual(self.row().cancel_at_period_end, expected)
+
+    def test_deleted_returns_the_account_to_free(self):
+        self.subscribe()
+        for _ in range(2):
+            self.process("customer.subscription.deleted", id="sub_1")
+            row = self.row()
+            self.assertFalse(row.is_pro)
+            self.assertEqual(row.status, Subscription.STATUS_CANCELLED)
+
+    def test_late_events_do_not_revive_a_deleted_subscription(self):
+        self.subscribe()
+        self.process("customer.subscription.deleted", id="sub_1")
+        self.stripe_has("sub_1", status="canceled")
+        self.checkout("sub_1")
+        self.invoice("sub_1")
+        self.process("customer.subscription.updated", id="sub_1")
+        self.assertFalse(self.row().is_pro)
+
+    def test_checkout_delivered_after_the_subscription_ended_grants_nothing(self):
+        self.stripe_has("sub_1", status="canceled")
+        self.process("customer.subscription.deleted", id="sub_1")
+        self.checkout("sub_1")
+        self.assertFalse(self.row().is_pro)
+
+    def test_deleted_for_an_old_subscription_keeps_the_new_one(self):
+        self.subscribe("sub_old")
+        self.process("customer.subscription.deleted", id="sub_old")
+        self.subscribe("sub_new")
+        self.process("customer.subscription.deleted", id="sub_old")
+        self.process("customer.subscription.updated", id="sub_old")
+        row = self.row()
+        self.assertTrue(row.is_pro)
+        self.assertEqual(row.external_subscription_id, "sub_new")
+
+    def test_replayed_checkout_never_grants_a_second_period(self):
+        self.subscribe()
+        Subscription.objects.filter(user=self.user).update(
+            current_period_end=self.now - timedelta(days=1)
+        )
+        services.downgrade_expired_subscriptions()
+        self.checkout("sub_1")
+        self.assertFalse(self.row().is_pro)
+
+    def test_second_paid_checkout_is_logged_and_keeps_the_first(self):
+        before = self.subscribe("sub_1")
+        self.stripe_has("sub_2")
+        for deliver in (self.checkout, self.invoice):
+            with self.assertLogs("apps.payments.services", "ERROR") as logs:
+                deliver("sub_2")
+            self.assertIn("current=sub_1 duplicate=sub_2", logs.output[0])
+        row = self.row()
+        self.assertEqual(row.external_subscription_id, "sub_1")
+        self.assertEqual(row.current_period_end, before.current_period_end)
+
+    def test_paid_invoice_of_an_incomplete_subscription_is_retried(self):
+        self.stripe_has("sub_1", status="incomplete")
+        with self.assertRaises(RuntimeError):
+            self.invoice("sub_1")
+        self.assertFalse(self.row().is_pro)
+
+    def test_checkout_paid_while_the_account_is_being_deleted_does_not_renew(self):
+        self.user.deletion_requested_at = self.now
+        self.user.save()
+        row = self.subscribe()
+        self.assertTrue(row.cancel_at_period_end)
+        self.stripe.Subscription.modify.assert_called_once_with(
+            "sub_1", cancel_at_period_end=True
+        )
+
+    def test_events_that_are_not_ours_are_ignored(self):
+        self.assertIsNone(self.process("customer.created", id="cus_1"))
+        self.assertIsNone(self.process("customer.subscription.deleted", id="sub_x"))
+        self.assertIsNone(
+            self.process(
+                "checkout.session.completed",
+                client_reference_id="not-an-id",
+                subscription="sub_x",
+            )
         )

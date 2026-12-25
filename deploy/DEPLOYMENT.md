@@ -282,8 +282,16 @@ so they open directly wherever `/admin/` is reachable (local development).
 Before opening production access, verify login, refresh, password email,
 Google login if enabled, one image upload, one scan with quota accounting, and
 both payment webhook signatures. The Stripe webhook endpoint must send
-`checkout.session.completed` and `invoice.paid`; without `invoice.paid`, Pro
-expires 30 days after checkout even though Stripe keeps billing.
+`checkout.session.completed`, `invoice.paid`, `customer.subscription.updated`
+and `customer.subscription.deleted`. Without `invoice.paid`, Pro expires 30 days
+after checkout even though Stripe keeps billing; without the last two,
+cancellations made in Stripe never reach OKroot. A restricted
+`STRIPE_SECRET_KEY` needs read and write access to Subscriptions.
+
+Run `python manage.py seed_catalog` once per environment: without it
+`GET /api/v1/public/plans` has no Pro plan to show. Where an older seed ran, Pro
+is still a draft: use `seed_catalog --sync`, which also overwrites the seeded
+features, plans and FAQs edited from Lúmina OS.
 
 ## Deploy runner
 

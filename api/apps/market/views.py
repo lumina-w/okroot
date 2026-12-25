@@ -20,13 +20,17 @@ from apps.market.services import (
     get_week_start,
     regenerate_weekly_market,
 )
+from apps.payments.permissions import IsPro
+from apps.payments.serializers import ProRequiredResponseSerializer
+
+_PRO_ONLY = {403: ProRequiredResponseSerializer}
 
 
 @extend_schema_view(
-    list=extend_schema(responses=WeeklyMarketResponseSerializer),
+    list=extend_schema(responses={200: WeeklyMarketResponseSerializer, **_PRO_ONLY}),
 )
 class MarketViewSet(viewsets.ViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPro]
     serializer_class = WeeklyMarketSerializer
 
     def list(self, request):
@@ -37,7 +41,9 @@ class MarketViewSet(viewsets.ViewSet):
             status=status.HTTP_200_OK,
         )
 
-    @extend_schema(request=None, responses=WeeklyMarketResponseSerializer)
+    @extend_schema(
+        request=None, responses={200: WeeklyMarketResponseSerializer, **_PRO_ONLY}
+    )
     @action(detail=False, methods=["post"])
     def regenerate(self, request):
         force = bool(request.data.get("force", False))
@@ -51,7 +57,7 @@ class MarketViewSet(viewsets.ViewSet):
             status=status.HTTP_200_OK if existed else status.HTTP_201_CREATED,
         )
 
-    @extend_schema(responses=BaseFoodListResponseSerializer)
+    @extend_schema(responses={200: BaseFoodListResponseSerializer, **_PRO_ONLY})
     @action(detail=False, methods=["get"])
     def base(self, request):
         foods = base_foods_for_user(request.user)
@@ -64,18 +70,21 @@ class MarketViewSet(viewsets.ViewSet):
 
 @extend_schema_view(
     create=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
+        request=MarketItemWriteSerializer,
+        responses={201: MarketItemResponseSerializer, **_PRO_ONLY},
     ),
     update=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
+        request=MarketItemWriteSerializer,
+        responses={200: MarketItemResponseSerializer, **_PRO_ONLY},
     ),
     partial_update=extend_schema(
-        request=MarketItemWriteSerializer, responses=MarketItemResponseSerializer
+        request=MarketItemWriteSerializer,
+        responses={200: MarketItemResponseSerializer, **_PRO_ONLY},
     ),
-    destroy=extend_schema(responses={204: None}),
+    destroy=extend_schema(responses={204: None, **_PRO_ONLY}),
 )
 class MarketItemViewSet(viewsets.ViewSet):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsPro]
     serializer_class = MarketItemSerializer
 
     def _get_item_or_404(self, request, pk):

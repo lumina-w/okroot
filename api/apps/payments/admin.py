@@ -13,9 +13,10 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "scans_used",
         "scans_period_start",
         "current_period_end",
+        "cancel_at_period_end",
         "updated_at",
     )
-    list_filter = ("plan", "status", "payment_method")
+    list_filter = ("plan", "status", "payment_method", "cancel_at_period_end")
     search_fields = ("user__email", "external_subscription_id")
     readonly_fields = ("created_at", "updated_at")
     raw_id_fields = ("user",)

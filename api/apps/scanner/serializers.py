@@ -54,3 +54,24 @@ class ScanEntryCreateSerializer(serializers.Serializer):
 class ScanEntryResponseSerializer(serializers.Serializer):
     data = ScanEntrySerializer()
     message = serializers.CharField()
+
+
+class AvoidFoodsQuerySerializer(serializers.Serializer):
+    verdict = serializers.ChoiceField(
+        choices=ScanEntry.AVOID_VERDICTS, required=False, allow_blank=True
+    )
+    search = serializers.CharField(required=False, allow_blank=True)
+
+
+class AvoidFoodsCountsSerializer(serializers.Serializer):
+    all = serializers.IntegerField()
+    no = serializers.IntegerField()
+    caution = serializers.IntegerField()
+
+
+class AvoidFoodsPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ScanEntrySerializer(many=True)
+    counts = AvoidFoodsCountsSerializer()

@@ -19,3 +19,10 @@ PROVIDER_STRIPE = "stripe"
 
 # Stripe bills in USD.
 STRIPE_CURRENCY = "usd"
+
+# Webhooks and renewal changes call Stripe while holding the subscription row.
+STRIPE_TIMEOUT_SECONDS = 10
+
+# Stripe subscription statuses (docs.stripe.com/api/subscriptions/object).
+STRIPE_PAID_STATUSES = frozenset({"active", "trialing"})
+STRIPE_ENDED_STATUSES = frozenset({"canceled", "incomplete_expired"})

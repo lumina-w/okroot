@@ -153,7 +153,7 @@ documents `ActiveAccountJWTAuthentication` as the bearer JWT scheme.
 - One file per layer: `test_models.py`, `test_services.py`, `test_views.py`
 - Service tests mock the Anthropic API and the payment providers — never hit the real APIs
 - Always test: happy path, unauthenticated (401), invalid data (400)
-- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (629 tests today)
+- Run `make test` (`python manage.py test apps/` in the `dev` image) before any important commit (719 tests today)
 
 ### Linting and formatting
 
@@ -281,6 +281,14 @@ month (UTC); Pro is unlimited. All logic lives in `apps/payments/services.py`:
   reactivates a row the expiry cron already downgraded, and skips accounts
   pending deletion. Invoices map to the user by subscription id, then by the
   `user_id` metadata the checkout copies onto the Stripe subscription
+- Pro is enforced here, not only in the app: `IsPro`
+  (`apps/payments/permissions.py`) guards every `/api/market/` route and
+  `GET /api/scanner/avoid/` with a 403 and `code: "pro_required"`; the sync
+  batch rejects `market` operations of free accounts one by one.
+- `POST /api/payments/subscription/cancel/` and `/resume/` set
+  `cancel_at_period_end` in Stripe; Pro lasts until the period ends. The
+  `customer.subscription.updated` and `.deleted` webhooks mirror changes made
+  in Stripe. A webhook that fails answers 500 so Stripe retries it.
 - `python manage.py expire_subscriptions` (VPS cron) downgrades expired Pro
   plans back to free.
 
@@ -337,7 +345,7 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 ## Task done criteria
 
 - `make lint` (`ruff check .`) and `ruff format . --check` clean
-- `make test` (`python manage.py test apps/`, 629 tests as of this writing) passing
+- `make test` (`python manage.py test apps/`, 719 tests as of this writing) passing
 - If models changed: a generated, descriptively-named migration committed alongside,
   and `python manage.py makemigrations --check --dry-run` clean (CI runs it)
 - CLAUDE.md/README updated if the change touches deps, migrations, models, endpoints,
@@ -394,8 +402,9 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 
 ## Offline-first sync
 
-The PWA frontend buffers create operations while offline (scans, diary
-entries, recipe favorites) and drains them through `POST /api/sync/batch/`
+The PWA frontend buffers changes while offline (scans; meal create, update and
+delete; health logs; favorite add and remove; shopping items; market update and
+delete) and drains them through `POST /api/sync/batch/`
 when the device reconnects. Decisions worth knowing before touching this
 code:
 
@@ -409,8 +418,10 @@ code:
   `RecipeFavorite` carry `idempotency_key` (UUID, unique, nullable) and
   `synced_at` (DateTime, nullable). Online posts leave both NULL; sync'd
   rows are stamped on creation. `idempotency_key` is immutable once set.
-- **`PendingOperation` is an audit log, not state.** The batch endpoint
+- **`PendingOperation` is the replay ledger.** The batch endpoint
   writes one row per `idempotency_key` with `status = synced | failed`.
+  For updates and deletes, `_apply_once` commits the change and its row in one
+  transaction, so a replayed key applies nothing.
   The actual entity lives in its own app. No payload contents are stored
   in `PendingOperation` (the client keeps them until acked).
 - **No server-side retry.** A per-op failure goes into the response's

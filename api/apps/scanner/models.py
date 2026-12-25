@@ -17,6 +17,8 @@ class ScanEntry(models.Model):
         (VERDICT_UNKNOWN, "Unknown"),
     ]
 
+    AVOID_VERDICTS = (VERDICT_NO, VERDICT_CAUTION)
+
     RISK_SAFE = "safe"
     RISK_TRACE = "trace_risk"
     RISK_CONTAINS = "contains"

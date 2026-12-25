@@ -5,6 +5,7 @@ import time
 from datetime import timedelta
 from unittest.mock import patch
 
+import stripe
 from django.test import override_settings
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -14,6 +15,7 @@ from rest_framework.test import APITestCase
 from apps.payments.constants import FREE_MONTHLY_SCAN_LIMIT
 from apps.payments.models import Subscription
 from apps.payments.services import activate_pro, get_subscription
+from apps.payments.tests.test_services import FakeStripeMixin, stripe_state
 from apps.users.models import User
 
 STRIPE_CHECKOUT_URL = "/api/payments/checkout/stripe/"
@@ -130,6 +132,103 @@ class CheckoutViewTests(APITestCase):
         response = self.client.post(STRIPE_CHECKOUT_URL, {"plan": "pro"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
 
+    @patch("apps.payments.services.stripe")
+    def test_checkout_when_already_pro_409(self, mock_stripe):
+        activate_pro(
+            user=self.user, payment_method="stripe", external_subscription_id="sub_1"
+        )
+        response = self.client.post(STRIPE_CHECKOUT_URL, {"plan": "pro"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(set(response.data), {"error", "detail"})
+        mock_stripe.checkout.Session.create.assert_not_called()
+
+
+class SubscriptionRenewalViewTests(FakeStripeMixin, APITestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = make_user("renewal@test.com")
+        self.client.force_authenticate(user=self.user)
+
+    def _make_pro(self, external_id="sub_1", method="stripe"):
+        activate_pro(
+            user=self.user,
+            payment_method=method,
+            external_subscription_id=external_id,
+        )
+
+    def _post(self, action):
+        return self.client.post(f"{SUBSCRIPTION_URL}{action}/")
+
+    def test_cancel_keeps_pro_and_resume_restores_the_renewal(self):
+        self._make_pro()
+        end = get_subscription(self.user).current_period_end
+        self.stripe.Subscription.modify.return_value = stripe_state("sub_1")
+        for action, cancelled in (
+            ("cancel", True),
+            ("cancel", True),
+            ("resume", False),
+            ("resume", False),
+        ):
+            response = self._post(action)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            data = response.data["data"]
+            self.assertEqual(data["cancel_at_period_end"], cancelled)
+            self.assertTrue(data["is_pro"])
+            self.assertTrue(data["can_manage"])
+            self.stripe.Subscription.modify.assert_called_with(
+                "sub_1", cancel_at_period_end=cancelled
+            )
+            self.assertEqual(
+                response.data["data"], self.client.get(SUBSCRIPTION_URL).data["data"]
+            )
+        self.assertEqual(get_subscription(self.user).current_period_end, end)
+
+    def test_resume_also_clears_a_cancel_date(self):
+        self._make_pro()
+        self.stripe.Subscription.modify.return_value = stripe_state(
+            "sub_1", cancel_at=1
+        )
+        self.assertEqual(self._post("resume").status_code, status.HTTP_200_OK)
+        self.stripe.Subscription.modify.assert_called_with("sub_1", cancel_at="")
+
+    def test_409_without_an_active_stripe_subscription(self):
+        def expired():
+            self._make_pro()
+            Subscription.objects.update(plan="free", status="expired")
+
+        for prepare in (lambda: None, lambda: self._make_pro(None, None), expired):
+            prepare()
+            self.assertFalse(
+                self.client.get(SUBSCRIPTION_URL).data["data"]["can_manage"]
+            )
+            for action in ("cancel", "resume"):
+                response = self._post(action)
+                self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+                self.assertEqual(set(response.data), {"error", "detail"})
+        self.stripe.Subscription.modify.assert_not_called()
+
+    def test_stripe_failure_502_changes_nothing(self):
+        self._make_pro()
+        self.stripe.Subscription.modify.side_effect = stripe.APIConnectionError("down")
+        self.assertEqual(self._post("cancel").status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertFalse(get_subscription(self.user).cancel_at_period_end)
+
+    def test_resume_after_stripe_ended_it_409_and_downgrades(self):
+        self._make_pro()
+        self.stripe.Subscription.modify.side_effect = stripe.InvalidRequestError(
+            "canceled", None
+        )
+        self.stripe_has("sub_1", status="canceled")
+        self.assertEqual(self._post("resume").status_code, status.HTTP_409_CONFLICT)
+        self.assertFalse(get_subscription(self.user).is_pro)
+
+    def test_unauthenticated_401(self):
+        self.client.force_authenticate(user=None)
+        for action in ("cancel", "resume"):
+            self.assertEqual(
+                self._post(action).status_code, status.HTTP_401_UNAUTHORIZED
+            )
+
 
 class MercadoPagoRemovedTests(APITestCase):
     """MercadoPago was retired: its checkout and webhook routes no longer exist."""
@@ -150,6 +249,7 @@ class StripeWebhookViewTests(APITestCase):
 
     @patch("apps.payments.services.stripe")
     def test_valid_webhook_activates_pro(self, mock_stripe):
+        mock_stripe.Subscription.retrieve.return_value = stripe_state("sub_1")
         mock_stripe.Webhook.construct_event.return_value = {
             "type": "checkout.session.completed",
             "data": {
@@ -193,16 +293,56 @@ class StripeWebhookViewTests(APITestCase):
         digest = hmac.new(
             b"whsec_test", f"{timestamp}.{payload}".encode(), hashlib.sha256
         ).hexdigest()
-        response = self.client.post(
-            STRIPE_WEBHOOK_URL,
-            data=payload,
-            content_type="application/json",
-            HTTP_STRIPE_SIGNATURE=f"t={timestamp},v1={digest}",
-        )
+        with patch(
+            "stripe.Subscription.retrieve",
+            return_value=stripe.Subscription.construct_from(
+                stripe_state("sub_real"), "sk_test_x"
+            ),
+        ):
+            response = self.client.post(
+                STRIPE_WEBHOOK_URL,
+                data=payload,
+                content_type="application/json",
+                HTTP_STRIPE_SIGNATURE=f"t={timestamp},v1={digest}",
+            )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_pro)
         self.assertEqual(self.user.subscription.external_subscription_id, "sub_real")
+
+    def _deliver(self, mock_stripe, event_type, data_object):
+        mock_stripe.Webhook.construct_event.return_value = {
+            "type": event_type,
+            "data": {"object": data_object},
+        }
+        return self.client.post(
+            STRIPE_WEBHOOK_URL,
+            data=b"{}",
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="t=1,v1=x",
+        )
+
+    @patch("apps.payments.services.stripe")
+    def test_processing_failure_returns_500_and_the_retry_activates(self, mock_stripe):
+        session = {"client_reference_id": str(self.user.id), "subscription": "sub_1"}
+        mock_stripe.Subscription.retrieve.side_effect = stripe.APIConnectionError("x")
+        response = self._deliver(mock_stripe, "checkout.session.completed", session)
+        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertFalse(get_subscription(self.user).is_pro)
+
+        mock_stripe.Subscription.retrieve.side_effect = None
+        mock_stripe.Subscription.retrieve.return_value = stripe_state("sub_1")
+        for _ in range(2):
+            response = self._deliver(mock_stripe, "checkout.session.completed", session)
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(get_subscription(self.user).is_pro)
+        mock_stripe.Subscription.retrieve.assert_called_with("sub_1")
+        self.assertEqual(mock_stripe.Subscription.retrieve.call_count, 2)
+
+    @patch("apps.payments.services.stripe")
+    def test_unknown_event_returns_200(self, mock_stripe):
+        response = self._deliver(mock_stripe, "customer.created", {"id": "cus_1"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     @patch("apps.payments.services.stripe")
     def test_invalid_signature_returns_400(self, mock_stripe):

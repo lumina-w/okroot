@@ -1,4 +1,5 @@
 import hashlib
+from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
@@ -6,7 +7,7 @@ import yaml
 from django.conf import settings
 from django.core.cache import cache
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from apps.catalog.models import (
@@ -25,8 +26,8 @@ INTERNAL = "/internal/catalog/v1"
 CONTRACT = Path(settings.BASE_DIR) / "contract" / "catalog" / "v1"
 
 
-def seed() -> None:
-    call_command("seed_catalog", stdout=StringIO())
+def seed(**options) -> None:
+    call_command("seed_catalog", stdout=StringIO(), **options)
 
 
 class SeedTests(TestCase):
@@ -37,13 +38,48 @@ class SeedTests(TestCase):
         self.assertEqual(
             (CatalogFeature.objects.count(), CatalogPlan.objects.count()), counts
         )
-        self.assertEqual(counts, (4, 2))
+        self.assertEqual(counts, (6, 2))
         self.assertEqual(CatalogFaq.objects.count(), 6)
 
-    def test_no_price_is_seeded_and_pro_stays_draft(self):
+    @override_settings(PRO_PRICE_USD="6.50")
+    def test_pro_is_active_at_the_price_stripe_charges(self):
         seed()
-        self.assertFalse(CatalogPlan.objects.filter(prices__isnull=False).exists())
-        self.assertEqual(CatalogPlan.objects.get(code="pro").status, "draft")
+        pro = CatalogPlan.objects.get(code="pro")
+        self.assertEqual(pro.status, "active")
+        self.assertEqual(
+            list(pro.prices.values_list("currency", "interval", "amount")),
+            [("USD", "month", Decimal("6.50"))],
+        )
+
+    def test_plans_list_what_the_backend_gives_each_one(self):
+        seed()
+        features = {
+            plan.code: set(plan.features.values_list("code", flat=True))
+            for plan in CatalogPlan.objects.all()
+        }
+        self.assertIn("curated_recipes", features["free"])
+        self.assertEqual(
+            features["pro"] - features["free"], {"weekly_market", "foods_to_avoid"}
+        )
+        self.assertIsNone(CatalogPlan.objects.get(code="pro").limits[0]["value"])
+
+    def test_only_sync_rewrites_an_edited_plan(self):
+        seed()
+        pro = CatalogPlan.objects.get(code="pro")
+        pro.status = "draft"
+        pro.save()
+        pro.prices.update(amount=Decimal("9.99"))
+        seed()
+        pro.refresh_from_db()
+        self.assertEqual(
+            (pro.status, pro.prices.get().amount), ("draft", Decimal("9.99"))
+        )
+        seed(sync=True)
+        pro.refresh_from_db()
+        self.assertEqual(
+            (pro.status, pro.prices.get().amount),
+            ("active", Decimal(settings.PRO_PRICE_USD)),
+        )
 
     def test_free_limit_is_the_one_the_app_enforces(self):
         seed()
@@ -67,11 +103,26 @@ class PublicCatalogTests(TestCase):
             self.assertEqual(response.status_code, 200, path)
             self.assertIn("ETag", response)
 
-    def test_draft_pro_plan_is_not_public(self):
-        codes = [
-            plan["code"] for plan in self.client.get(f"{PUBLIC}/plans").json()["items"]
-        ]
-        self.assertEqual(codes, ["free"])
+    def test_public_plans_show_the_pro_price(self):
+        plans = {
+            plan["code"]: plan
+            for plan in self.client.get(f"{PUBLIC}/plans").json()["items"]
+        }
+        self.assertEqual(set(plans), {"free", "pro"})
+        self.assertEqual(
+            plans["pro"]["prices"],
+            [
+                {
+                    "currency": "USD",
+                    "interval": "month",
+                    "amount": f"{Decimal(settings.PRO_PRICE_USD):.2f}",
+                    "launch_amount": None,
+                }
+            ],
+        )
+
+    def test_draft_plan_is_not_public(self):
+        CatalogPlan.objects.filter(code="pro").update(status="draft")
         self.assertEqual(self.client.get(f"{PUBLIC}/plans/pro").status_code, 404)
 
     def test_lang_picks_one_locale(self):

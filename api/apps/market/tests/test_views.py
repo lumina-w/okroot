@@ -1,7 +1,12 @@
+from datetime import date
+from io import StringIO
+
+from django.core.management import call_command
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.market.models import BaseFood, MarketItem, WeeklyMarket
+from apps.payments.services import activate_pro
 from apps.users.models import User
 
 
@@ -13,6 +18,12 @@ class MarketEndpointTest(APITestCase):
         self.other = User.objects.create_user(
             email="o@example.com", name="O", password="x"
         )
+        for user in (self.user, self.other):
+            activate_pro(
+                user=user,
+                payment_method="stripe",
+                external_subscription_id=f"sub_{user.pk}",
+            )
         BaseFood.objects.create(
             name="Pollo",
             category=BaseFood.CATEGORY_PROTEIN,
@@ -151,3 +162,46 @@ class MarketEndpointTest(APITestCase):
         assert resp.status_code == status.HTTP_404_NOT_FOUND
         del_resp = self.client.delete(f"/api/market/items/{item.id}/")
         assert del_resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+class MarketProGateTest(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="free@example.com", name="F", password="x"
+        )
+
+    def _requests(self):
+        return [
+            self.client.get("/api/market/"),
+            self.client.get("/api/market/base/"),
+            self.client.post("/api/market/regenerate/", {}, format="json"),
+            self.client.post("/api/market/items/", {"name": "Pan"}, format="json"),
+            self.client.put("/api/market/items/1/", {"name": "Pan"}, format="json"),
+            self.client.patch("/api/market/items/1/", {}, format="json"),
+            self.client.delete("/api/market/items/1/"),
+        ]
+
+    def test_free_account_gets_403_on_every_route(self):
+        self.client.force_authenticate(user=self.user)
+        for response in self._requests():
+            assert response.status_code == status.HTTP_403_FORBIDDEN
+            assert response.json() == {
+                "error": "Función exclusiva de OKroot Pro.",
+                "detail": "Pásate a Pro para usar esta función.",
+                "code": "pro_required",
+            }
+        assert not WeeklyMarket.objects.exists()
+
+    def test_anonymous_gets_401_on_every_route(self):
+        for response in self._requests():
+            assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_regenerate_markets_only_builds_pro_and_keeps_old_lists(self):
+        pro = User.objects.create_user(email="pro@example.com", name="P", password="x")
+        activate_pro(
+            user=pro, payment_method="stripe", external_subscription_id="sub_pro"
+        )
+        old = WeeklyMarket.objects.create(user=self.user, week_start=date(2026, 1, 5))
+        call_command("regenerate_markets", stdout=StringIO())
+        assert pro.weekly_markets.count() == 1
+        assert list(self.user.weekly_markets.all()) == [old]

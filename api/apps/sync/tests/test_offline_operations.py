@@ -6,6 +6,8 @@ from rest_framework.test import APITestCase
 
 from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 from apps.market.models import MarketItem, WeeklyMarket
+from apps.payments.models import Subscription
+from apps.payments.services import activate_pro
 from apps.recipes.models import Recipe, RecipeFavorite, ShoppingListItem
 from apps.sync.models import PendingOperation
 from apps.users.models import User
@@ -322,6 +324,30 @@ class HealthOperationTests(OfflineOperationTestCase):
 
 
 class MarketOperationTests(OfflineOperationTestCase):
+    def setUp(self):
+        super().setUp()
+        activate_pro(
+            user=self.user,
+            payment_method="stripe",
+            external_subscription_id="sub_market",
+        )
+
+    def test_free_account_fails_only_the_market_operation(self):
+        item = self._item()
+        Subscription.objects.filter(user=self.user).update(
+            plan=Subscription.PLAN_FREE, status=Subscription.STATUS_EXPIRED
+        )
+        data = self.sync(
+            operation("market", op="delete", backend_id=item.pk),
+            operation("health", date=str(DAY), energy_level=3),
+        )
+        self.assertEqual(
+            [(row["index"], row["error"]) for row in data["failed"]],
+            [(0, "Función exclusiva de OKroot Pro.")],
+        )
+        self.assertEqual([row["index"] for row in data["synced"]], [1])
+        self.assertTrue(MarketItem.objects.filter(pk=item.pk).exists())
+
     def _item(self, user=None):
         market, _ = WeeklyMarket.objects.get_or_create(
             user=user or self.user, week_start=date(2026, 5, 11)

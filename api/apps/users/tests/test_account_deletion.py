@@ -154,6 +154,43 @@ class RequestAccountDeletionTest(TestCase):
         mock_stripe.return_value.Subscription.modify.assert_called_once_with(
             "sub_123", cancel_at_period_end=True
         )
+        subscription = Subscription.objects.get(user=self.user)
+        self.assertTrue(subscription.cancel_at_period_end)
+        self.assertTrue(subscription.is_pro)
+
+        cancel_account_deletion(self.user)
+
+        subscription.refresh_from_db()
+        self.assertTrue(subscription.cancel_at_period_end)
+        mock_stripe.return_value.Subscription.modify.assert_called_once()
+
+    @patch("apps.payments.services._stripe")
+    def test_subscription_already_ended_in_stripe_does_not_block(self, mock_stripe):
+        mock_stripe.return_value.Subscription.modify.side_effect = (
+            stripe.InvalidRequestError("canceled", None)
+        )
+        mock_stripe.return_value.Subscription.retrieve.return_value = {
+            "id": "sub_123",
+            "status": "canceled",
+        }
+        Subscription.objects.update_or_create(
+            user=self.user,
+            defaults={
+                "plan": Subscription.PLAN_FREE,
+                "status": Subscription.STATUS_EXPIRED,
+                "payment_method": Subscription.PAYMENT_STRIPE,
+                "external_subscription_id": "sub_123",
+            },
+        )
+
+        request_account_deletion(user=self.user, password=PASSWORD)
+
+        self.user.refresh_from_db()
+        self.assertIsNotNone(self.user.deletion_requested_at)
+        self.assertEqual(
+            Subscription.objects.get(user=self.user).status,
+            Subscription.STATUS_CANCELLED,
+        )
 
     @patch("apps.payments.services._stripe")
     def test_stripe_failure_keeps_account_untouched(self, mock_stripe):

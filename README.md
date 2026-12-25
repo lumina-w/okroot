@@ -57,11 +57,11 @@
 - **Recipes**, Curated recipe library auto-filtered by the user's conditions, recommendations, favorites, a per-recipe shopping list, and a persistent shopping-list with checkable items. Optional local-ingredient availability filtering.
 - **Insights**, Weekly nutrition summary, logging streak, glycemic classification, and a water tracker.
 - **Weekly market**, Generated weekly shopping market from a base-food catalog, with editable per-user items.
-- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD). Hosted checkout, signature-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, and auto-downgrade of expired subscriptions.
-- **Offline-first sync**, The PWA buffers create operations (scans, meals, favorites, shopping ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
+- **Payments & subscriptions**, Pro plan purchasable via Stripe (USD). Hosted checkout, signature-verified webhooks (idempotent by external id), monthly Stripe renewals through `invoice.paid`, cancel and resume, and auto-downgrade of expired subscriptions.
+- **Offline-first sync**, The PWA buffers changes (scans, meals, health logs, favorites, shopping and market ops) while offline and drains them through one idempotent batch endpoint; per-op failures are reported without blocking the batch.
 - **Auto-generated API docs**, Swagger UI at `/api/docs/`, ReDoc at `/api/redoc/`, and the OpenAPI 3 schema at `/api/schema/`, generated from view signatures and serializers. Staff accounts only (JWT or Django admin session); assets are self-hosted via `drf-spectacular-sidecar`.
 - **Production hardening**, Trusts `X-Forwarded-Proto` behind Nginx, HSTS + secure cookies + nosniff when `DEBUG=False`, a strict Content-Security-Policy that allows Cloudinary images, and a shared DB cache so DRF throttle counters stay consistent across Gunicorn workers.
-- **629 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency, product catalog, internal API for Lúmina OS). External providers are mocked, so the suite runs offline and deterministically.
+- **719 automated tests**, Covering every app's models, services, and views (auth flows, Apple sign-in, account deletion, scanner verdicts + quota, diary, recipes, insights, market, payments + webhooks, sync idempotency, product catalog, internal API for Lúmina OS). External providers are mocked, so the suite runs offline and deterministically.
 
 ## Quick start
 
@@ -179,6 +179,7 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `POST` | `/api/auth/password-reset/` | No | Request a password-reset email |
 | `POST` | `/api/auth/password-reset-confirm/` | No | Set a new password from the emailed token |
 | `POST` | `/api/auth/confirm-email/` | No | Confirm email from the emailed token |
+| `POST` | `/api/auth/resend-confirmation/` | Yes | Send the confirmation email again (5 per hour) |
 | `GET` | `/api/auth/me/` | Yes | Return the authenticated user (includes `has_password`) |
 | `POST` | `/api/auth/set-password/` | Yes | Set the first password of a Google/Apple account (409 if one exists) |
 | `POST` | `/api/auth/delete-account/` | Yes | Confirm with the password and schedule the account for deletion after the grace period (202) |
@@ -197,6 +198,7 @@ Successful responses use the envelope `{"data": ..., "message": "..."}`; errors 
 | `GET` | `/api/scanner/history/` | Yes |, | Paginated scan history (10/page) |
 | `GET` | `/api/scanner/history/{id}/` | Yes |, | Scan entry detail (owner only) |
 | `DELETE` | `/api/scanner/history/{id}/` | Yes |, | Delete a scan entry (owner only) |
+| `GET` | `/api/scanner/avoid/` | Yes (Pro) |, | Paginated foods to avoid, with verdict filter, search and totals |
 
 When the free monthly cap is reached, `analyze` returns `429` with the limit and an upsell message. Pro users are unlimited. Each `analyze` call accepts an optional `idempotency_key` (UUID) for offline-safe retries.
 
@@ -237,11 +239,11 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 
 | Method | Path | Auth | Description |
 |--------|------|:----:|-------------|
-| `GET` | `/api/market/` | Yes | Current weekly market |
-| `POST` | `/api/market/regenerate/` | Yes | Regenerate the weekly market |
-| `GET` | `/api/market/base/` | Yes | Base-food catalog |
-| `POST` | `/api/market/items/` | Yes | Add a market item |
-| `PUT` `PATCH` `DELETE` | `/api/market/items/{id}/` | Yes | Update / remove a market item |
+| `GET` | `/api/market/` | Yes (Pro) | Current weekly market |
+| `POST` | `/api/market/regenerate/` | Yes (Pro) | Regenerate the weekly market |
+| `GET` | `/api/market/base/` | Yes (Pro) | Base-food catalog |
+| `POST` | `/api/market/items/` | Yes (Pro) | Add a market item |
+| `PUT` `PATCH` `DELETE` | `/api/market/items/{id}/` | Yes (Pro) | Update / remove a market item |
 
 ### Payments, `/api/payments/`
 
@@ -250,14 +252,16 @@ When the free monthly cap is reached, `analyze` returns `429` with the limit and
 | `POST` | `/api/payments/checkout/stripe/` | Yes | Create a Stripe hosted-checkout session |
 | `POST` | `/api/payments/webhook/stripe/` | No (HMAC) | Stripe webhook (signature-verified) |
 | `GET` | `/api/payments/subscription/` | Yes | Current plan + monthly scan quota snapshot |
+| `POST` | `/api/payments/subscription/cancel/` | Yes | Stop the renewal; Pro lasts until the period ends |
+| `POST` | `/api/payments/subscription/resume/` | Yes | Undo a cancellation before the period ends |
 
-Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation) and `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward).
+Webhooks are unauthenticated but verify the provider's HMAC signature and are idempotent by external subscription/payment id (a redelivery never grants a second period). The Stripe endpoint handles `checkout.session.completed` (activation), `invoice.paid` (monthly renewal: the period is set to the one Stripe billed, and only ever moves forward) and `customer.subscription.updated` / `customer.subscription.deleted` (cancellations). A failed event answers 500 so Stripe retries it.
 
 ### Sync, `/api/sync/`
 
 | Method | Path | Auth | Description |
 |--------|------|:----:|-------------|
-| `POST` | `/api/sync/batch/` | Yes | Drain buffered offline create operations (idempotent) |
+| `POST` | `/api/sync/batch/` | Yes | Drain buffered offline changes (idempotent) |
 
 Each operation carries an `idempotency_key`; the service returns the existing row on a replay and reports per-op failures in `failed[]` without aborting the batch.
 
@@ -298,7 +302,7 @@ The suite covers every app's models, services, and views. The Anthropic API and 
 make test
 ```
 
-The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **629 tests passing**.
+The suite runs in the `dev` image against the Compose PostgreSQL service, as CI does. Expected: **719 tests passing**.
 
 ### Run one app or layer
 
@@ -311,16 +315,16 @@ make test APPS=apps.payments.tests.test_services
 
 | App | Tests | Focus |
 |---|---|---|
-| `users` | 162 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout, API docs access + health endpoint |
+| `users` | 184 | Register/login/Google/Apple/refresh/logout, password reset, email confirmation, profile, onboarding + TDEE, triggers, set password, account deletion + purge, app-link files, security headers, axes lockout, API docs access + health endpoint |
 | `recipes` | 114 | Library filtering by condition, recommendations, favorites, shopping list + items, local-ingredient availability, seed data |
-| `diary` | 79 | Day log upsert, meal entries + macros, daily health log, week summary |
-| `scanner` | 77 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
-| `payments` | 54 | Subscription state, scan-quota reserve/refund/reset, Stripe checkout, signed webhooks, Stripe renewals, expiry downgrade |
-| `insights` | 44 | Weekly summary, streak, glycemic classification, water tracker |
-| `sync` | 29 | Batch idempotency, per-op failure isolation, shopping ops |
-| `market` | 16 | Weekly market generation, base catalog, item CRUD |
+| `diary` | 80 | Day log upsert, meal entries + macros, daily health log, week summary |
+| `scanner` | 90 | Layered verdicts, brand/macros parsing, unreadable reasons, monthly quota (reserve/refund/idempotency), complements |
+| `payments` | 76 | Subscription state, scan-quota reserve/refund/reset, Stripe checkout, signed webhooks, Stripe renewals, expiry downgrade |
+| `insights` | 47 | Weekly summary, streak, glycemic classification, water tracker |
+| `sync` | 58 | Batch idempotency, per-op failure isolation, shopping ops |
+| `market` | 21 | Weekly market generation, base catalog, item CRUD |
 | `commercial` | 31 | Internal API for Lúmina OS: service assertions (kid, aud, iss, jti replay), access log, accounts, outbox events, purge tombstones, activity, contract checksum |
-| `catalog` | 15 | Catalog seed (no prices), public reads with ETag, internal editing and scopes, contract checksum and parameters |
+| `catalog` | 18 | Catalog seed (no prices), public reads with ETag, internal editing and scopes, contract checksum and parameters |
 
 ### Lint & format
 
@@ -427,7 +431,7 @@ digests, backs up PostgreSQL, applies migrations, and checks `/api/health/`.
 3. Configure host Nginx and TLS for both domains.
 4. Configure the repository variables and secrets in both repositories (see `deploy/DEPLOYMENT.md`).
 5. Deploy staging first, verify it, then deploy production and install production maintenance cron.
-6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed` and `invoice.paid`).
+6. Register payment webhooks at `/api/payments/webhook/stripe/` (events `checkout.session.completed`, `invoice.paid`, `customer.subscription.updated` and `customer.subscription.deleted`).
 
 The complete first-deploy, verification, rollback and maintenance runbook is in
 [`deploy/DEPLOYMENT.md`](deploy/DEPLOYMENT.md).

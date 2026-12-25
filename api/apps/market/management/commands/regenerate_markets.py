@@ -1,5 +1,5 @@
 """
-Regenerate the weekly market for every active user.
+Regenerate the weekly market for every active user on the Pro plan.
 
 Intended to run weekly via an external scheduler (system crontab,
 GitHub Actions, etc.). Suggested schedule: Saturday 06:00 in America/Argentina/Buenos_Aires
@@ -13,12 +13,13 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from apps.market.services import regenerate_weekly_market
+from apps.payments.models import Subscription
 
 User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Regenerate the current week's market for every active user."
+    help = "Regenerate the current week's market for every active Pro user."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -30,7 +31,12 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         force = options["force"]
         count = 0
-        for user in User.objects.filter(is_active=True).iterator():
+        pro_users = User.objects.filter(
+            is_active=True,
+            subscription__plan=Subscription.PLAN_PRO,
+            subscription__status=Subscription.STATUS_ACTIVE,
+        )
+        for user in pro_users.iterator():
             regenerate_weekly_market(user, force=force)
             count += 1
         self.stdout.write(

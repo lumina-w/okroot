@@ -55,6 +55,9 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 | GET | `/history/` | Yes | Paginated scan history (10/page) |
 | GET | `/history/<pk>/` | Yes | Scan entry detail |
 | DELETE | `/history/<pk>/` | Yes | Delete scan entry |
+| GET | `/avoid/` | Pro | Scans with a `no` or `caution` verdict, paginated like `/history/`. `?verdict=no\|caution` (400 on any other), `?search=` (product, brand, hidden ingredients, conditions), `?page=`. Adds `counts: {all, no, caution}`, which ignore the filter and the search |
+
+**Pro only:** a free account gets 403 `{error, detail, code: "pro_required"}`. The same body answers every `/api/market/` route.
 
 **Quota:** Free = 30 scans per calendar month (UTC), Pro = unlimited. Returns 429 `{error, detail}` when exceeded.
 
@@ -119,15 +122,18 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 ## Market — `/api/market/`
 
+Pro only: a free account gets 403 with `code: "pro_required"`. A downgrade
+deletes nothing; the lists are back when the account is Pro again.
+
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/` | Yes | Weekly market (auto-generates if missing) |
-| POST | `/regenerate/` | Yes | Force regenerate. Body: `{force?: bool}` |
-| GET | `/base/` | Yes | Base food catalog (filtered by user conditions) |
-| POST | `/items/` | Yes | Add custom item. Body: `{name, quantity, unit?, ...}` |
-| PUT | `/items/<pk>/` | Yes | Update item (full) |
-| PATCH | `/items/<pk>/` | Yes | Update item (partial) |
-| DELETE | `/items/<pk>/` | Yes | Delete item |
+| GET | `/` | Pro | Weekly market (auto-generates if missing) |
+| POST | `/regenerate/` | Pro | Force regenerate. Body: `{force?: bool}` |
+| GET | `/base/` | Pro | Base food catalog (filtered by user conditions) |
+| POST | `/items/` | Pro | Add custom item. Body: `{name, quantity, unit?, ...}` |
+| PUT | `/items/<pk>/` | Pro | Update item (full) |
+| PATCH | `/items/<pk>/` | Pro | Update item (partial) |
+| DELETE | `/items/<pk>/` | Pro | Delete item |
 
 ---
 
@@ -135,9 +141,11 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/checkout/stripe/` | Yes | Create Stripe Pro checkout. Body: `{plan: "pro"}` |
-| POST | `/webhook/stripe/` | Public | Stripe webhook (signing-secret verified). Handles `checkout.session.completed` (activate Pro) and `invoice.paid` (renew to the billed period) |
-| GET | `/subscription/` | Yes | Current plan + scan quota |
+| POST | `/checkout/stripe/` | Yes | Create Stripe Pro checkout. Body: `{plan: "pro"}`. 409 when the account is already Pro |
+| POST | `/webhook/stripe/` | Public | Stripe webhook (signing-secret verified). Handles `checkout.session.completed` (activate Pro), `invoice.paid` (renew to the billed period) and `customer.subscription.updated` / `.deleted` (mirror a cancellation). Other types answer 200; a processing failure answers 500 so Stripe retries |
+| GET | `/subscription/` | Yes | Current plan + scan quota. `cancel_at_period_end`: Pro will not renew. `can_manage`: the two endpoints below apply (active Pro billed by Stripe) |
+| POST | `/subscription/cancel/` | Yes | Stop the renewal; Pro stays until `period_end`. No body, returns the same payload as `/subscription/`. 409 when `can_manage` is false, 502 when Stripe fails. Safe to repeat |
+| POST | `/subscription/resume/` | Yes | Undo the cancellation before `period_end`. Same responses |
 
 ---
 
@@ -180,7 +188,7 @@ delete.
 | `favorite` | `add` (default), `remove` | `recipe_id` |
 | `shopping` | `create`, `update`, `delete` | Item fields plus `idempotency_key` (the item's own) and/or `backend_id` |
 | `health` | none | `date` (required), `skin_status`, `glucose_mg_dl`, `energy_level`, `notes`. Saved by date: absent fields keep their value, `null` clears |
-| `market` | `update`, `delete` | `backend_id`, plus `is_purchased`, `name`, `quantity`, `unit`. Creating an item needs a connection |
+| `market` | `update`, `delete` | `backend_id`, plus `is_purchased`, `name`, `quantity`, `unit`. Pro only: on a free account the operation goes to `failed`. Creating an item needs a connection |
 
 **Rules:**
 
@@ -208,11 +216,11 @@ not this API's `{"data","message"}` envelope. `?lang=es|en` picks one locale.
 - `GET product`, `GET features`, `GET features/<code>`, `GET plans`,
   `GET plans/<code>`, `GET faqs`, `GET faqs/<code>`, `GET parameters`
 
-`python manage.py seed_catalog` loads the landing's copy once (`--sync`
-rewrites it). It seeds no price: the landing (COP 59,900 a month, 449,000 a
-year) and the app (USD 4.99 a month through Stripe) disagree, and the price is
-the owner's decision (D10, LW-STD-IPI DR-14). Pro is seeded as a draft, so no
-public surface shows it until Lúmina OS adds the price and activates it.
+`python manage.py seed_catalog` creates the missing records: Pro is active at
+`PRO_PRICE_USD` a month, the amount Stripe charges. An existing record is left
+as it is. `--sync` rewrites every seeded feature, plan (status, prices and
+feature links included) and FAQ, so edits made to them from Lúmina OS are lost;
+the product profile and records with other codes stay.
 
 ## Internal API for Lúmina OS: `/internal/`
 
@@ -222,8 +230,7 @@ Two namespaces, each off unless its setting is on:
   `contract/internal-commercial/v1/openapi.yaml`: `meta`, `health`, `profile`,
   `accounts`, `accounts/<id>`, `events`, `activity/daily`. `plans`,
   `subscriptions` and `payments` answer `404 capability_not_supported`: OKroot
-  keeps no local payment records (Stripe holds them) and the price is pending
-  (roadmap 7.4, DR-14).
+  keeps no local payment records (Stripe holds them; roadmap 7.4).
 - `/internal/catalog/v1/` (`INTERNAL_CATALOG_API_ENABLED`), contract
   `contract/catalog/v1/openapi.yaml`: read and edit the catalog
   (`catalog:read`, `catalog:write`), with idempotency keys and a change log.

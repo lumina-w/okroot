@@ -5,6 +5,8 @@ import re
 
 import anthropic
 from django.conf import settings
+from django.db.models import Count, Q, TextField
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from apps.payments.services import refund_scan_quota, reserve_scan_quota
@@ -674,3 +676,34 @@ def _upload_scan_thumbnail(image_base64: str, media_type: str) -> str:
     except Exception as exc:
         logger.warning("Failed to upload scan thumbnail to Cloudinary: %s", exc)
         return ""
+
+
+def avoid_foods_for_user(user, *, verdict="", search=""):
+    """Scans with a "no" or "caution" verdict, newest first.
+
+    ``search`` matches the product, the brand, the hidden ingredients and the
+    conditions the product triggered.
+    """
+    scans = ScanEntry.objects.filter(
+        user=user, verdict__in=[verdict] if verdict else ScanEntry.AVOID_VERDICTS
+    )
+    if search:
+        scans = scans.annotate(
+            ingredients_text=Cast("hidden_ingredients", TextField()),
+            conditions_text=Cast("triggered_conditions", TextField()),
+        ).filter(
+            Q(product_name__icontains=search)
+            | Q(brand__icontains=search)
+            | Q(ingredients_text__icontains=search)
+            | Q(conditions_text__icontains=search)
+        )
+    return scans.order_by("-created_at", "-pk")
+
+
+def count_avoid_foods(user) -> dict:
+    """Totals per verdict, whatever the filter or search in use."""
+    counts = ScanEntry.objects.filter(user=user).aggregate(
+        no=Count("pk", filter=Q(verdict=ScanEntry.VERDICT_NO)),
+        caution=Count("pk", filter=Q(verdict=ScanEntry.VERDICT_CAUTION)),
+    )
+    return {"all": counts["no"] + counts["caution"], **counts}
