@@ -1,5 +1,8 @@
 import { request, apiRoutes, unwrapData } from "@/shared/api";
 import type {
+  AvoidFoodsCounts,
+  AvoidFoodsResponse,
+  AvoidVerdict,
   AnalyzeRequest,
   AnalyzeResponse,
   ScanEntry,
@@ -11,6 +14,15 @@ interface PaginatedScans {
   next?: string | null;
   previous?: string | null;
   results?: ScanEntry[];
+}
+
+function toPage(body: PaginatedScans): ScanHistoryResponse {
+  return {
+    count: body.count ?? 0,
+    next: body.next ?? null,
+    previous: body.previous ?? null,
+    results: Array.isArray(body.results) ? body.results : [],
+  };
 }
 
 export const scannerApi = {
@@ -26,13 +38,35 @@ export const scannerApi = {
     const qs = page ? `?page=${page}` : "";
     return request<unknown>(`${apiRoutes.scanner.history}${qs}`, {
       method: "GET",
+    }).then((r) => toPage(unwrapData<PaginatedScans>(r)));
+  },
+
+  /** Scans to avoid, filtered by the server (Pro only). */
+  listAvoidFoods({
+    verdict,
+    search,
+    page,
+  }: {
+    verdict?: AvoidVerdict;
+    search?: string;
+    page: number;
+  }): Promise<AvoidFoodsResponse> {
+    const params = new URLSearchParams({ page: String(page) });
+    if (verdict) params.set("verdict", verdict);
+    if (search) params.set("search", search);
+    return request<unknown>(`${apiRoutes.scanner.avoid}?${params}`, {
+      method: "GET",
     }).then((r) => {
-      const c = unwrapData<PaginatedScans>(r);
+      const body = unwrapData<
+        PaginatedScans & { counts?: Partial<AvoidFoodsCounts> }
+      >(r);
       return {
-        count: c.count ?? 0,
-        next: c.next ?? null,
-        previous: c.previous ?? null,
-        results: Array.isArray(c.results) ? c.results : [],
+        ...toPage(body),
+        counts: {
+          all: body.counts?.all ?? 0,
+          no: body.counts?.no ?? 0,
+          caution: body.counts?.caution ?? 0,
+        },
       };
     });
   },

@@ -11,6 +11,7 @@ import {
   listCachedScans,
   saveScansToCache,
 } from "@/shared/db/db";
+import { AVOID_FOODS_KEY } from "@/features/scanner/hooks/useAvoidFoods";
 import { mapScanEntry } from "@/features/scanner/mappers/scannerMapper";
 import type { ApiError } from "@/shared/types/http";
 import type {
@@ -68,6 +69,7 @@ export function useScanHistory(): UseScanHistoryResult {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: HISTORY_KEY });
+      void queryClient.invalidateQueries({ queryKey: AVOID_FOODS_KEY });
     },
   });
 

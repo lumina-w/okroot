@@ -23,10 +23,13 @@ export function normalizeError(
   if (typeof e.error === "string") {
     return {
       message: e.error,
-      code: e.error
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "_")
-        .replace(/^_+|_+$/g, ""),
+      code:
+        typeof e.code === "string"
+          ? e.code
+          : e.error
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "_")
+              .replace(/^_+|_+$/g, ""),
       status,
     };
   }

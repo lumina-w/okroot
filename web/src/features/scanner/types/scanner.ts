@@ -133,3 +133,16 @@ export interface ScanHistoryResponse {
   previous: string | null;
   results: ScanEntry[];
 }
+
+export type AvoidVerdict = Extract<ScanVerdict, "no" | "caution">;
+
+export interface AvoidFoodsCounts {
+  all: number;
+  no: number;
+  caution: number;
+}
+
+/** GET /scanner/avoid/: `counts` ignores the verdict filter and the search. */
+export interface AvoidFoodsResponse extends ScanHistoryResponse {
+  counts: AvoidFoodsCounts;
+}

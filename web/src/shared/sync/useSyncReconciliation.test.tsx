@@ -22,6 +22,7 @@ const KEYS = [
   ["recipes", {}],
   ["recipe", 1],
   ["scans", "history"],
+  ["scans", "avoid", { verdict: "all", search: "" }],
   ["subscription"],
 ];
 

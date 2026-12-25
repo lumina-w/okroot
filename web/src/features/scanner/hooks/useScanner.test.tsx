@@ -163,4 +163,20 @@ describe("useScanner", () => {
     expect(ops).toHaveLength(1);
     expect(ops[0]).toMatchObject({ type: "scan", idempotencyKey: sentKey });
   });
+
+  it("marks the scan lists as out of date after a new scan", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["scans", "avoid", {}], "old");
+    const { result } = renderHook(() => useScanner(), {
+      wrapper: ({ children }: PropsWithChildren) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await act(async () => {
+      await result.current.analyze(makeFile(1024, "image/jpeg"));
+    });
+    expect(client.getQueryState(["scans", "avoid", {}])?.isInvalidated).toBe(
+      true,
+    );
+  });
 });

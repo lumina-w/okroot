@@ -92,6 +92,7 @@ export function useScanner(): UseScannerResult {
     onSuccess: (res) => {
       void saveScanToCache(res.data).catch(() => {});
       useScannerStore.getState().setResult(mapScanEntryToScanResult(res.data));
+      void queryClient.invalidateQueries({ queryKey: ["scans"] });
       // Backend owns the monthly quota — refresh it after a successful scan.
       void queryClient.invalidateQueries({ queryKey: ["subscription"] });
     },

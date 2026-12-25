@@ -56,4 +56,13 @@ describe("normalizeError", () => {
     expect(normalizeError(null).code).toBe("unknown_error");
     expect(normalizeError("string").code).toBe("unknown_error");
   });
+
+  it("keeps the code the backend sends next to the error text", () => {
+    const res = normalizeError(
+      { error: "Función exclusiva.", detail: "Solo Pro", code: "pro_required" },
+      403,
+    );
+    expect(res.code).toBe("pro_required");
+    expect(res.message).toBe("Función exclusiva.");
+  });
 });

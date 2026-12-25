@@ -144,7 +144,7 @@ Path alias: `@/*` → `src/*`.
 
 ### Offline & sync
 
-Mutations made without connectivity are queued in IndexedDB (Dexie, single instance) and flushed via `POST /sync/batch/` when the network returns. `ConnectivityManager` tracks online/offline; `SyncManager` drains the pending-ops queue. Read models (recipes, scans, etc.) cache locally so screens degrade gracefully offline.
+Changes made without connectivity (scans, meals, health logs, favorites, shopping and market items) are queued in IndexedDB (Dexie, single instance) and flushed via `POST /sync/batch/` when the network returns. `ConnectivityManager` tracks online/offline; `SyncManager` drains the pending-ops queue. Read models (recipes, scans, etc.) cache locally so screens degrade gracefully offline.
 
 ### Code splitting
 

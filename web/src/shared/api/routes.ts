@@ -45,6 +45,7 @@ export const apiRoutes = {
   scanner: {
     analyze: "/scanner/analyze/",
     history: "/scanner/history/",
+    avoid: "/scanner/avoid/",
     historyDetail: (id: number | string) => `/scanner/history/${id}/`,
   },
   insights: {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
@@ -9,9 +9,12 @@ import {
   ShieldAlert,
 } from "lucide-react";
 
-import { useScanHistory } from "@/features/scanner/hooks/useScanHistory";
+import { useAuthStore } from "@/features/auth/stores/auth";
+import { useAvoidFoods } from "@/features/scanner/hooks/useAvoidFoods";
 import { VerdictBadge } from "@/features/scanner/components/VerdictBadge";
 import { formatRecentDate } from "@/features/scanner/lib/formatRecentDate";
+import type { AvoidVerdict } from "@/features/scanner/types/scanner";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { useScanQuota } from "@/shared/hooks/useScanQuota";
 import { formatApiError } from "@/shared/api";
 import { purchasesEnabled } from "@/shared/lib/platform";
@@ -26,7 +29,7 @@ import {
   StickyBar,
 } from "@/shared/ui";
 
-type AvoidFilter = "all" | "no" | "caution";
+type AvoidFilter = "all" | AvoidVerdict;
 
 const FILTER_OPTIONS: { id: AvoidFilter; label: string }[] = [
   { id: "all", label: "Todos" },
@@ -37,43 +40,32 @@ const FILTER_OPTIONS: { id: AvoidFilter; label: string }[] = [
 export default function AvoidFoodsPage() {
   usePageTitle("Alimentos a evitar");
   const navigate = useNavigate();
-  const { isPro } = useScanQuota();
+  const { isPro: hasProPlan } = useScanQuota();
+  // The plan is not saved on the device; the last known one is, on the user.
+  const wasPro = useAuthStore((s) => s.user?.isPro ?? false);
+
+  const [filter, setFilter] = useState<AvoidFilter>("all");
+  const [query, setQuery] = useState("");
+  const search = useDebouncedValue(query.trim());
+
   const {
     scans,
+    counts,
     isLoading,
-    isError,
+    isProRequired,
+    isOffline,
     error,
     refetch,
     hasNextPage,
     isFetchingNextPage,
     loadMore,
-  } = useScanHistory();
-
-  const [filter, setFilter] = useState<AvoidFilter>("all");
-  const [query, setQuery] = useState("");
-
-  const avoidScans = useMemo(
-    () =>
-      scans.filter((s) => s.verdict === "no" || s.verdict === "caution"),
-    [scans],
-  );
-
-  const filteredScans = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return avoidScans.filter((s) => {
-      if (filter !== "all" && s.verdict !== filter) return false;
-      if (!q) return true;
-      const haystack = [
-        s.productName ?? "",
-        s.brand ?? "",
-        ...(s.triggeredConditions ?? []),
-        ...(s.hiddenIngredients ?? []),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [avoidScans, filter, query]);
+  } = useAvoidFoods({
+    verdict: filter === "all" ? undefined : filter,
+    search,
+    enabled: hasProPlan || wasPro,
+  });
+  const isPro = (hasProPlan || wasPro) && !isProRequired;
+  const isListEmpty = counts?.all === 0;
 
   return (
     <div className="screen min-h-dvh pb-8">
@@ -155,10 +147,6 @@ export default function AvoidFoodsPage() {
               >
                 {FILTER_OPTIONS.map(({ id, label }) => {
                   const active = filter === id;
-                  const count =
-                    id === "all"
-                      ? avoidScans.length
-                      : avoidScans.filter((s) => s.verdict === id).length;
                   return (
                     <button
                       key={id}
@@ -173,9 +161,11 @@ export default function AvoidFoodsPage() {
                       ].join(" ")}
                     >
                       <span>{label}</span>
-                      <span className="font-body text-eyebrow opacity-80">
-                        {count}
-                      </span>
+                      {counts && (
+                        <span className="font-body text-eyebrow opacity-80">
+                          {counts[id]}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -194,11 +184,18 @@ export default function AvoidFoodsPage() {
               </div>
             )}
 
-            {!isLoading && isError && (
+            {error && (
               <div className="flex flex-col gap-3">
-                <Alert variant="destructive">
-                  {formatApiError(error, "No pudimos cargar tu lista.")}
-                </Alert>
+                {isOffline ? (
+                  <Alert variant="info">
+                    Sin conexión. Necesitas internet para ver y buscar en tu
+                    lista de alimentos a evitar.
+                  </Alert>
+                ) : (
+                  <Alert variant="destructive">
+                    {formatApiError(error, "No pudimos cargar tu lista.")}
+                  </Alert>
+                )}
                 <Button
                   variant="secondary"
                   onClick={refetch}
@@ -215,7 +212,7 @@ export default function AvoidFoodsPage() {
               </div>
             )}
 
-            {!isLoading && !isError && filteredScans.length === 0 && (
+            {!isLoading && !error && scans.length === 0 && (
               <div className="flex flex-col items-center gap-3 rounded-surface border border-border bg-surface px-5 py-9 text-center">
                 <span
                   className="grid h-[52px] w-[52px] place-items-center rounded-control bg-accent-subtle text-action"
@@ -224,16 +221,16 @@ export default function AvoidFoodsPage() {
                   <ShieldAlert size={24} strokeWidth={1.8} />
                 </span>
                 <p className="m-0 font-display text-[19px] font-bold text-fg">
-                  {avoidScans.length === 0
+                  {isListEmpty
                     ? "Aún no tienes alimentos por evitar"
                     : "Sin resultados para tu búsqueda"}
                 </p>
                 <p className="m-0 font-body text-body-sm text-fg-muted">
-                  {avoidScans.length === 0
+                  {isListEmpty
                     ? "Cuando escanees un producto no apto o con precaución, aparecerá aquí automáticamente."
                     : "Prueba con otro nombre, marca o filtro."}
                 </p>
-                {avoidScans.length === 0 && (
+                {isListEmpty && (
                   <Link
                     to="/scanner"
                     className="inline-flex h-12 items-center rounded-full bg-action px-[22px] font-body text-body-md font-semibold text-on-action transition-colors duration-200 hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
@@ -245,7 +242,7 @@ export default function AvoidFoodsPage() {
             )}
 
             <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-              {filteredScans.map((s) => {
+              {scans.map((s) => {
                 const tile = getVerdictTheme(s.verdict);
                 const details = [
                   ...(s.triggeredConditions ?? []),
