@@ -50,7 +50,7 @@ describe("useRecipes", () => {
     );
   });
 
-  it("addFavorite mutation sends POST and invalidates", async () => {
+  it("saving a favorite sends POST", async () => {
     let calls = 0;
     server.use(
       http.post(`${API_BASE_URL}/recipes/7/favorite/`, () => {
@@ -75,12 +75,12 @@ describe("useRecipes", () => {
     );
 
     await act(async () => {
-      await result.current.addFavorite(7);
+      await result.current.setFavorite(7, true);
     });
     expect(calls).toBe(1);
   });
 
-  it("removeFavorite mutation calls DELETE", async () => {
+  it("removing a favorite calls DELETE", async () => {
     let calls = 0;
     server.use(
       http.delete(`${API_BASE_URL}/recipes/:id/favorite/`, () => {
@@ -95,7 +95,7 @@ describe("useRecipes", () => {
     );
 
     await act(async () => {
-      await result.current.removeFavorite(1);
+      await result.current.setFavorite(1, false);
     });
     expect(calls).toBe(1);
   });

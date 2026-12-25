@@ -13,6 +13,7 @@ import { server } from "@/test/mocks/server";
 import { API_BASE_URL } from "@/shared/api";
 import { db } from "@/shared/db/db";
 import { fakeProfile } from "@/test/mocks/handlers";
+import { getPendingOps } from "@/shared/db/db";
 
 initAuthBridge();
 
@@ -141,5 +142,25 @@ describe("useScanner", () => {
       ).rejects.toMatchObject({ status: 400, message: "Invalid image" });
     });
     expect(result.current.error?.status).toBe(400);
+  });
+
+  it("queues the scan once when the connection drops mid-request", async () => {
+    let sentKey: unknown;
+    server.use(
+      http.post(`${API_BASE_URL}/scanner/analyze/`, async ({ request }) => {
+        sentKey = ((await request.json()) as Record<string, unknown>)
+          .idempotency_key;
+        return HttpResponse.error();
+      }),
+    );
+    const { result } = renderHook(() => useScanner(), { wrapper: wrapper() });
+    await act(async () => {
+      await expect(
+        result.current.analyze(makeFile(1024, "image/jpeg")),
+      ).rejects.toMatchObject({ code: "offline" });
+    });
+    const ops = await getPendingOps("pending");
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({ type: "scan", idempotencyKey: sentKey });
   });
 });

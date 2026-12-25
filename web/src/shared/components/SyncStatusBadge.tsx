@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
-import { RefreshCw, AlertCircle, Check, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, AlertCircle, Check, Loader2, Trash2 } from "lucide-react";
 
-import { countPendingOps } from "@/shared/db/db";
+import { Button, Sheet } from "@/shared/ui";
+import { countPendingOps, getPendingOps } from "@/shared/db/db";
+import { describeOp } from "@/shared/sync/describeOp";
 import { connectivityManager } from "@/shared/connectivity/connectivity";
 import { syncManager } from "@/shared/sync/SyncManager";
 import { useSyncStatus } from "@/shared/sync/store";
+import type { PendingOp } from "@/shared/types/sync";
 
 interface Counts {
   pending: number;
@@ -24,32 +27,41 @@ export function SyncStatusBadge() {
     connectivityManager.isOnline(),
   );
   const { syncing, last_synced } = useSyncStatus();
+  const [rejected, setRejected] = useState<PendingOp[] | null>(null);
+  const mounted = useRef(false);
+
+  const refresh = useCallback(async () => {
+    if (document.hidden) return;
+    try {
+      const [p, f] = await Promise.all([
+        countPendingOps("pending"),
+        countPendingOps("failed"),
+      ]);
+      if (mounted.current) setCounts({ pending: p, failed: f });
+    } catch {
+      /* IndexedDB unavailable: there is no queue to report */
+    }
+  }, []);
+
+  const resolveRejected = async (action: () => Promise<unknown>) => {
+    setRejected(null);
+    await action();
+    await refresh();
+  };
 
   useEffect(() => {
-    let cancelled = false;
-    const refresh = async () => {
-      if (document.hidden) return;
-      try {
-        const [p, f] = await Promise.all([
-          countPendingOps("pending"),
-          countPendingOps("failed"),
-        ]);
-        if (!cancelled) setCounts({ pending: p, failed: f });
-      } catch {
-        /* indexedDB unavailable — skip */
-      }
-    };
+    mounted.current = true;
     void refresh();
     const interval = setInterval(refresh, POLL_MS);
     const offConn = connectivityManager.onChange((next) => setOnline(next));
     const offSync = syncManager.onSync(() => void refresh());
     return () => {
-      cancelled = true;
+      mounted.current = false;
       clearInterval(interval);
       offConn();
       offSync();
     };
-  }, []);
+  }, [refresh]);
 
   const recentlySynced =
     online &&
@@ -105,6 +117,13 @@ export function SyncStatusBadge() {
           Sincronizado
         </span>
       )}
+      {online && failed > 0 && !syncing && (
+        <span className="flex-1 font-body text-label-md leading-[1.4] text-fg-inverse">
+          {failed === 1
+            ? "Un cambio no se pudo guardar."
+            : `${failed} cambios no se pudieron guardar.`}
+        </span>
+      )}
       {pending > 0 && (
         <span className={PILL} aria-label={`${pending} operaciones pendientes`}>
           <RefreshCw size={12} strokeWidth={1.8} aria-hidden="true" />
@@ -114,14 +133,49 @@ export function SyncStatusBadge() {
       {failed > 0 && (
         <button
           type="button"
-          onClick={() => void syncManager.syncAll()}
+          onClick={() =>
+            void getPendingOps("failed").then(setRejected, () => {})
+          }
           className={`${PILL} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-accent`}
-          aria-label={`${failed} operaciones fallidas. Toca para reintentar.`}
+          aria-label={`${failed} operaciones fallidas. Toca para revisarlas.`}
         >
           <AlertCircle size={12} strokeWidth={1.8} aria-hidden="true" />
           {failed}
         </button>
       )}
+      <Sheet
+        open={rejected !== null}
+        onOpenChange={(open) => {
+          if (!open) setRejected(null);
+        }}
+        title="Cambios sin guardar"
+        description="El servidor no aceptó estos cambios. Puedes intentarlo de nuevo o descartarlos."
+      >
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 font-body text-body-md text-fg">
+          {(rejected ?? []).map((op) => (
+            <li key={op.id}>{describeOp(op)}</li>
+          ))}
+        </ul>
+        <div className="flex flex-row gap-2.5 pt-2">
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() =>
+              void resolveRejected(() => syncManager.discardFailed())
+            }
+            icon={<Trash2 size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
+            Descartar
+          </Button>
+          <Button
+            fullWidth
+            onClick={() => void resolveRejected(() => syncManager.retryFailed())}
+            icon={<RefreshCw size={18} strokeWidth={1.8} aria-hidden="true" />}
+          >
+            Reintentar
+          </Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

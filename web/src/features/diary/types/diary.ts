@@ -91,6 +91,11 @@ export interface DayLog {
   totalCarbs: string;
   totalFat: string;
   totalFiber: string;
+  /**
+   * Set when the server could not be reached and this day was never downloaded
+   * whole: meals saved elsewhere may be missing.
+   */
+  incomplete?: boolean;
 }
 
 export interface DailyHealthLog {

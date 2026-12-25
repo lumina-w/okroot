@@ -1,4 +1,5 @@
 import { connectivityManager } from "@/shared/connectivity/connectivity";
+import { adoptUnownedOps } from "@/shared/db/db";
 import { syncManager } from "@/shared/sync/SyncManager";
 
 const SYNC_INTERVAL_MS = 30_000;
@@ -23,7 +24,11 @@ class SyncService {
       if (connectivityManager.isOnline()) void syncManager.syncAll();
     }, SYNC_INTERVAL_MS);
 
-    if (connectivityManager.isOnline()) void syncManager.syncAll();
+    void adoptUnownedOps()
+      .catch(() => {
+        /* IndexedDB unavailable: there is no queue to adopt */
+      })
+      .then(() => this.sync());
   }
 
   stop(): void {
@@ -38,9 +43,9 @@ class SyncService {
     syncManager.cancelScheduledRetries();
   }
 
-  /** Drain now if online (manual retry / tests). */
+  /** Drain now if online, including ops queued during a drain in flight. */
   async sync(): Promise<void> {
-    if (connectivityManager.isOnline()) await syncManager.syncAll();
+    if (connectivityManager.isOnline()) await syncManager.syncAfterCurrent();
   }
 
   /** Alias kept for existing callers. */

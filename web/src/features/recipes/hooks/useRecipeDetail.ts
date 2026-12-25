@@ -1,86 +1,51 @@
 import { useCallback } from "react";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type UseMutationResult,
-  type UseQueryResult,
-} from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
-import { recipesApi } from "@/features/recipes/api/recipesApi";
-import {
-  removeFavoriteFromCache,
-  saveFavoriteToCache,
-  saveRecipeToCache,
-} from "@/shared/db/db";
+import { useToggleFavorite } from "@/features/recipes/hooks/useToggleFavorite";
+import { loadRecipe } from "@/features/recipes/lib/offlineRecipes";
 import type { ApiError } from "@/shared/types/http";
-import type { Recipe, RecipeFavorite } from "@/features/recipes/types/recipes";
+import type { Recipe } from "@/features/recipes/types/recipes";
 
 export interface UseRecipeDetailResult {
   recipe: Recipe | undefined;
   isLoading: boolean;
   error: ApiError | null;
+  /** Never rejects: a failed change goes back and sets `favoriteError`. */
   toggleFavorite: () => Promise<void>;
   isTogglingFavorite: boolean;
-  detailQuery: UseQueryResult<Recipe, ApiError>;
-  addFavoriteMutation: UseMutationResult<RecipeFavorite, ApiError, void>;
-  removeFavoriteMutation: UseMutationResult<void, ApiError, void>;
+  favoriteError: ApiError | null;
 }
 
 export function useRecipeDetail(
   idInput: number | string | undefined,
 ): UseRecipeDetailResult {
   const id = idInput != null ? Number(idInput) : NaN;
-  const queryClient = useQueryClient();
-  const key = ["recipe", id] as const;
 
   const detailQuery = useQuery<Recipe, ApiError>({
-    queryKey: key,
-    queryFn: () => recipesApi.getDetail(id),
+    queryKey: ["recipe", id],
+    queryFn: () => loadRecipe(id),
     enabled: Number.isFinite(id),
     staleTime: 60 * 1000,
+    networkMode: "always",
+    refetchOnReconnect: "always",
   });
+  const recipe = detailQuery.data;
 
-  if (detailQuery.data) {
-    void saveRecipeToCache(detailQuery.data).catch(() => {});
-  }
-
-  const addFavoriteMutation = useMutation<RecipeFavorite, ApiError, void>({
-    mutationFn: () => recipesApi.addFavorite(id),
-    onSuccess: (fav) => {
-      void saveFavoriteToCache(fav).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: key });
-      queryClient.invalidateQueries({ queryKey: ["recipes"] });
-    },
-  });
-
-  const removeFavoriteMutation = useMutation<void, ApiError, void>({
-    mutationFn: () => recipesApi.removeFavorite(id),
-    onSuccess: () => {
-      void removeFavoriteFromCache(id).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: key });
-      queryClient.invalidateQueries({ queryKey: ["recipes"] });
-    },
-  });
-
+  const { mutateAsync, isPending, error: favoriteError } = useToggleFavorite();
   const toggleFavorite = useCallback(async () => {
-    if (!detailQuery.data) return;
-    if (detailQuery.data.isFavorited) {
-      await removeFavoriteMutation.mutateAsync();
-    } else {
-      await addFavoriteMutation.mutateAsync();
-    }
-  }, [detailQuery.data, addFavoriteMutation, removeFavoriteMutation]);
+    if (!recipe) return;
+    await mutateAsync({
+      recipeId: recipe.id,
+      favorited: !recipe.isFavorited,
+    }).catch(() => {});
+  }, [recipe, mutateAsync]);
 
   return {
-    recipe: detailQuery.data,
+    recipe,
     isLoading: detailQuery.isLoading,
     error: detailQuery.error ?? null,
     toggleFavorite,
-    isTogglingFavorite:
-      addFavoriteMutation.isPending || removeFavoriteMutation.isPending,
-    detailQuery,
-    addFavoriteMutation,
-    removeFavoriteMutation,
+    isTogglingFavorite: isPending,
+    favoriteError,
   };
 }

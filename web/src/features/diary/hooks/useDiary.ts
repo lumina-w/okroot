@@ -10,7 +10,24 @@ import {
 import { isApiError } from "@/shared/api";
 import { diaryApi } from "@/features/diary/api/diaryApi";
 import {
+  applyPendingMeals,
+  dayLogOf,
+  editsMeal,
+  mealFromCreateOp,
+  patchMeal,
+  targetsMeal,
+  type MealRef,
+} from "@/features/diary/lib/pendingDiary";
+import {
   deleteMealFromCache,
+  dropPendingOps,
+  generateIdempotencyKey,
+  getPendingOp,
+  getQueuedOps,
+  isDayCached,
+  listCachedMealsForDate,
+  replacePendingOp,
+  saveDayMealsToCache,
   saveMealToCache,
   savePendingOp,
 } from "@/shared/db/db";
@@ -18,8 +35,10 @@ import {
   mealEntryToBackend,
   todayIsoDate,
 } from "@/features/diary/mappers/diaryMapper";
-import { connectivityManager } from "@/shared/connectivity/connectivity";
+import { isNetworkError, sendOrQueue } from "@/shared/sync/sendOrQueue";
+import { syncService } from "@/shared/sync/syncService";
 import type { ApiError } from "@/shared/types/http";
+import type { PendingOp } from "@/shared/types/sync";
 import type {
   CreateMealEntryPayload,
   DayLog,
@@ -28,10 +47,65 @@ import type {
   WeekSummary,
 } from "@/features/diary/types/diary";
 
-const newIdempotencyKey = (): string =>
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const ENTRIES_ENDPOINT = "/diary/entries/";
+const DAY_KEY = ["diary", "day"] as const;
+
+async function readDeviceDay(date: string): Promise<DayLog> {
+  const [meals, complete] = await Promise.all([
+    listCachedMealsForDate(date),
+    isDayCached("meals", date),
+  ]);
+  return dayLogOf(
+    date,
+    meals.filter((m) => m.id > 0),
+    complete ? {} : { incomplete: true },
+  );
+}
+
+async function loadDay(date: string): Promise<DayLog> {
+  let day: DayLog;
+  try {
+    day = await diaryApi.getDayLog(date);
+    await saveDayMealsToCache(date, day.entries).catch(() => {});
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    // Without IndexedDB there is nothing to show but the network error.
+    day = await readDeviceDay(date).catch(() => {
+      throw err;
+    });
+  }
+  return applyPendingMeals(day, await getQueuedOps("meal").catch(() => []));
+}
+
+const mealGone = (): ApiError => ({
+  status: 404,
+  code: "not_found",
+  message: "Esta comida cambió. Vuelve a abrirla desde el diario.",
+});
+
+/**
+ * A meal still in the queue has a temporary id, and may have been synced while
+ * its sheet was open: its create op, kept for a few minutes, tells which.
+ */
+async function resolveMeal(
+  id: number,
+  known: MealEntry | undefined,
+): Promise<MealRef> {
+  if (id > 0) return { backendId: id, key: known?.idempotencyKey };
+  const create = await getPendingOp(-id);
+  if (!create) throw mealGone();
+  return {
+    key: create.idempotencyKey,
+    ...(create.status === "synced" && typeof create.resultId === "number"
+      ? { backendId: create.resultId }
+      : {}),
+  };
+}
+
+const refPayload = ({ backendId, key }: MealRef) => ({
+  ...(backendId !== undefined ? { backend_id: backendId } : {}),
+  ...(key ? { entry_idempotency_key: key } : {}),
+});
 
 export interface DiaryTotals {
   calories: number;
@@ -75,13 +149,32 @@ export interface UseDiaryResult {
 export function useDiary(dateInput?: string): UseDiaryResult {
   const date = dateInput ?? todayIsoDate();
   const queryClient = useQueryClient();
-  const dayKey = ["diary", "day", date] as const;
+  const dayKey = [...DAY_KEY, date] as const;
 
   const dayQuery = useQuery<DayLog, ApiError>({
     queryKey: dayKey,
-    queryFn: () => diaryApi.getDayLog(date),
+    queryFn: () => loadDay(date),
     staleTime: 30 * 1000,
+    // What is on screen may be the device copy, however recent.
+    refetchOnReconnect: "always",
   });
+
+  const findMeal = (id: number): MealEntry | undefined =>
+    queryClient
+      .getQueriesData<DayLog>({ queryKey: DAY_KEY })
+      .flatMap(([, day]) => day?.entries ?? [])
+      .find((e) => e.id === id);
+
+  /** Shows the queued changes at once; the refetch can be slow to give up. */
+  const refreshDays = async () => {
+    const ops = await getQueuedOps("meal").catch(() => []);
+    queryClient.setQueriesData<DayLog>(
+      { queryKey: DAY_KEY },
+      (day) => day && applyPendingMeals(day, ops),
+    );
+    void queryClient.invalidateQueries({ queryKey: DAY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ["diary", "week"] });
+  };
 
   const createMutation = useMutation<
     MealEntry,
@@ -89,53 +182,29 @@ export function useDiary(dateInput?: string): UseDiaryResult {
     CreateMealEntryPayload
   >({
     mutationFn: async (payload) => {
-      const fullPayload: CreateMealEntryPayload = { date, ...payload };
-      const idem = newIdempotencyKey();
-
-      if (!connectivityManager.isOnline()) {
-        await savePendingOp({
-          idempotencyKey: idem,
-          type: "meal",
-          endpoint: "/diary/entries/",
-          payload: mealEntryToBackend(fullPayload),
-        });
-        const optimistic: MealEntry = {
-          id: -Date.now(),
-          date: fullPayload.date ?? todayIsoDate(),
-          mealType: fullPayload.mealType,
-          foodName: fullPayload.foodName,
-          estimatedCalories: fullPayload.estimatedCalories ?? null,
-          proteinG: fullPayload.proteinG ?? null,
-          carbsG: fullPayload.carbsG ?? null,
-          fatG: fullPayload.fatG ?? null,
-          fiberG: fullPayload.fiberG ?? null,
-          recipe: fullPayload.recipe ?? null,
-          notes: fullPayload.notes ?? null,
-          idempotencyKey: idem,
-          syncedAt: null,
-        };
-        return optimistic;
-      }
-
-      try {
-        return await diaryApi.createMealEntry(fullPayload, idem);
-      } catch (err) {
-        if (isApiError(err) && err.status === 0) {
-          await savePendingOp({
-            idempotencyKey: idem,
-            type: "meal",
-            endpoint: "/diary/entries/",
-            payload: mealEntryToBackend(fullPayload),
-          });
-        }
-        throw err;
-      }
+      const fullPayload = { ...payload, date: payload.date ?? date };
+      const idempotencyKey = generateIdempotencyKey();
+      return sendOrQueue({
+        send: async () => {
+          const entry = await diaryApi.createMealEntry(
+            fullPayload,
+            idempotencyKey,
+          );
+          void saveMealToCache(entry).catch(() => {});
+          return entry;
+        },
+        queue: async () => {
+          const op = {
+            idempotencyKey,
+            type: "meal" as const,
+            endpoint: ENTRIES_ENDPOINT,
+            payload: { op: "create", ...mealEntryToBackend(fullPayload) },
+          };
+          return mealFromCreateOp(await savePendingOp(op), op);
+        },
+      });
     },
-    onSuccess: (entry) => {
-      void saveMealToCache(entry).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: dayKey });
-      queryClient.invalidateQueries({ queryKey: ["diary", "week"] });
-    },
+    onSuccess: refreshDays,
   });
 
   const updateMutation = useMutation<
@@ -143,21 +212,85 @@ export function useDiary(dateInput?: string): UseDiaryResult {
     ApiError,
     { id: number; payload: UpdateMealEntryPayload }
   >({
-    mutationFn: ({ id, payload }) => diaryApi.updateMealEntry(id, payload),
-    onSuccess: (entry) => {
-      void saveMealToCache(entry).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: dayKey });
-      queryClient.invalidateQueries({ queryKey: ["diary", "week"] });
+    mutationFn: async ({ id, payload }) => {
+      const known = findMeal(id);
+      const ref = await resolveMeal(id, known);
+      const { backendId } = ref;
+      const changes = mealEntryToBackend(payload);
+      const sameMeal = (op: PendingOp) => editsMeal(op, ref);
+      // Sent directly, this edit would be overwritten by an older queued one.
+      const queueOnly =
+        backendId === undefined ||
+        (await getQueuedOps("meal").catch(() => [])).some((op) =>
+          targetsMeal(op, ref),
+        );
+      const entry = await sendOrQueue({
+        queueOnly,
+        send: async () => {
+          const saved = await diaryApi.updateMealEntry(
+            backendId ?? id,
+            payload,
+          );
+          void saveMealToCache(saved).catch(() => {});
+          await dropPendingOps("meal", sameMeal).catch(() => {});
+          return saved;
+        },
+        queue: async () => {
+          await replacePendingOp("meal", sameMeal, (replaced) => ({
+            idempotencyKey: generateIdempotencyKey(),
+            type: "meal",
+            endpoint: ENTRIES_ENDPOINT,
+            payload: Object.assign(
+              {},
+              ...replaced.map((op) => op.payload),
+              { op: "update", ...refPayload(ref) },
+              changes,
+            ) as Record<string, unknown>,
+          }));
+          return patchMeal(
+            known ?? { id, date, mealType: "snack", foodName: "" },
+            changes,
+          );
+        },
+      });
+      if (queueOnly) void syncService.sync();
+      return entry;
     },
+    onSuccess: refreshDays,
   });
 
   const deleteMutation = useMutation<void, ApiError, number>({
-    mutationFn: (id) => diaryApi.deleteMealEntry(id),
-    onSuccess: (_void, id) => {
-      void deleteMealFromCache(id).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: dayKey });
-      queryClient.invalidateQueries({ queryKey: ["diary", "week"] });
+    mutationFn: async (id) => {
+      const ref = await resolveMeal(id, findMeal(id));
+      const { backendId } = ref;
+      const sameMeal = (op: PendingOp) => targetsMeal(op, ref);
+      const queueOnly = backendId === undefined;
+      await sendOrQueue({
+        queueOnly,
+        send: async () => {
+          try {
+            await diaryApi.deleteMealEntry(backendId ?? id);
+          } catch (err) {
+            // Already deleted elsewhere: the outcome is the one asked for.
+            if (!isApiError(err) || err.status !== 404) throw err;
+          }
+          void deleteMealFromCache(backendId ?? id).catch(() => {});
+          await dropPendingOps("meal", sameMeal).catch(() => {});
+        },
+        // The delete is queued even when the create is dropped with it: that
+        // create may have reached the server before its connection was lost.
+        queue: async () => {
+          await replacePendingOp("meal", sameMeal, {
+            idempotencyKey: generateIdempotencyKey(),
+            type: "meal",
+            endpoint: ENTRIES_ENDPOINT,
+            payload: { op: "delete", ...refPayload(ref) },
+          });
+        },
+      });
+      if (queueOnly) void syncService.sync();
     },
+    onSuccess: refreshDays,
   });
 
   const addMeal = useCallback(

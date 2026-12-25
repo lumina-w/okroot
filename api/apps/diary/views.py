@@ -20,7 +20,11 @@ from apps.diary.serializers import (
     WeekSummarySerializer,
     get_requested_date,
 )
-from apps.diary.services import create_meal_entry_for_user, get_week_summary_for_user
+from apps.diary.services import (
+    create_meal_entry_for_user,
+    get_week_summary_for_user,
+    save_health_log_for_user,
+)
 
 
 class DiaryAPIView(APIView):
@@ -214,10 +218,10 @@ class DailyHealthLogView(DiaryAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         date = serializer.validated_data.pop("date", timezone.localdate())
-        log, created = DailyHealthLog.objects.update_or_create(
+        log, created = save_health_log_for_user(
             user=request.user,
             date=date,
-            defaults=serializer.validated_data,
+            validated_data=serializer.validated_data,
         )
         out = DailyHealthLogSerializer(log, context={"request": request})
         return Response(

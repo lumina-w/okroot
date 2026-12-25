@@ -1,48 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { http, HttpResponse } from "msw";
 
-import type { PendingOp } from "@/shared/types/sync";
-
-const mem = vi.hoisted(() => ({ rows: [] as PendingOp[], online: true }));
-
-vi.mock("@/shared/connectivity/connectivity", () => ({
-  connectivityManager: {
-    isOnline: () => mem.online,
-    subscribe: () => () => {},
-  },
-}));
-
-// happy-dom has no IndexedDB, so the queue lives in memory here.
-vi.mock("@/shared/db/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/shared/db/db")>()),
-  savePendingOps: async (ops: PendingOp[]) => {
-    for (const op of ops)
-      mem.rows.push({
-        ...op,
-        id: mem.rows.length + 1,
-        status: "pending",
-        retryCount: 0,
-        createdAt: new Date(),
-      });
-  },
-  getPendingOps: async (status: string) =>
-    mem.rows.filter((r) => r.status === status),
-  getPendingOpsByKeys: async (keys: string[]) =>
-    mem.rows.filter((r) => keys.includes(r.idempotencyKey)),
-  countPendingOps: async () => 0,
-  updatePendingOp: async (id: number, patch: Partial<PendingOp>) => {
-    mem.rows = mem.rows.map((r) => (r.id === id ? { ...r, ...patch } : r));
-  },
-  clearOldSyncedOps: async () => 0,
-}));
-
 import ShoppingListPage from "@/features/shopping/pages/ShoppingListPage";
 import { API_BASE_URL } from "@/shared/api";
 import { syncManager } from "@/shared/sync/SyncManager";
+import { getPendingOps } from "@/shared/db/db";
 import { server } from "@/test/mocks/server";
+import { signIn } from "@/test/offline";
+
+/** Only the browser's verdict: the mocked API still answers. */
+const setOnline = (online: boolean) =>
+  window.dispatchEvent(new Event(online ? "online" : "offline"));
 
 interface SentOp {
   type: string;
@@ -76,10 +47,11 @@ async function addSelected() {
   fireEvent.click(button);
 }
 
+afterEach(() => setOnline(true));
+
 describe("ShoppingListPage", () => {
   beforeEach(() => {
-    mem.rows = [];
-    mem.online = true;
+    signIn();
     batches = [];
     rejected = [];
     syncManager.cancelScheduledRetries();
@@ -162,14 +134,14 @@ describe("ShoppingListPage", () => {
   it("queues offline without duplicating on a second attempt", async () => {
     renderPage();
     await select("Tomate");
-    mem.online = false;
+    setOnline(false);
     await addSelected();
     await screen.findByText(/Sin conexión: 1 ingrediente se agregará/);
 
     await select("Tomate");
     await addSelected();
     await screen.findByText(/Ya estaba en tu lista: Tomate/);
-    expect(mem.rows).toHaveLength(1);
+    expect(await getPendingOps()).toHaveLength(1);
     expect(batches).toHaveLength(0);
   });
 

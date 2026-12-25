@@ -15,6 +15,7 @@ import { Header, Skeleton, Button, Alert } from "@/shared/ui";
 import { RecommendedRecipes } from "@/features/recipes/components/RecommendedRecipes";
 import { useRecipes } from "@/features/recipes/hooks/useRecipes";
 import { isApiError } from "@/shared/api";
+import { useRejectedOps } from "@/shared/hooks/useRejectedOps";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { cn } from "@/shared/lib/utils";
 import type { MealType } from "@/shared/types";
@@ -166,10 +167,14 @@ export default function RecetasPage() {
     isLoading,
     isFetching,
     error,
-    addFavorite,
-    removeFavorite,
+    isFromCache,
+    setFavorite,
     isTogglingFavorite,
+    favoriteError,
+    clearFavoriteError,
   } = useRecipes(filters);
+
+  const { rejected, dismiss } = useRejectedOps("favorite");
 
   const filtered = query
     ? recipes.filter((r) => r.name.toLowerCase().includes(query.toLowerCase()))
@@ -179,8 +184,7 @@ export default function RecetasPage() {
 
   const toggleFav = (id: number, isFav: boolean) => {
     if (isTogglingFavorite) return;
-    if (isFav) void removeFavorite(id);
-    else void addFavorite(id);
+    void setFavorite(id, !isFav);
   };
 
   const clearFilters = () => {
@@ -396,6 +400,23 @@ export default function RecetasPage() {
         </p>
 
         {errMsg && <Alert variant="destructive">{errMsg}</Alert>}
+        {isFromCache && (
+          <Alert variant="info">
+            Sin conexión. Ves las recetas guardadas en este dispositivo.
+          </Alert>
+        )}
+        {(favoriteError || rejected.length > 0) && (
+          <Alert
+            variant="destructive"
+            placement="floating"
+            onDismiss={() => {
+              clearFavoriteError();
+              dismiss();
+            }}
+          >
+            No pudimos guardar un cambio en tus favoritas. Quedaron como estaban.
+          </Alert>
+        )}
 
         {isLoading ? (
           <ul
@@ -544,10 +565,12 @@ export default function RecetasPage() {
           </ul>
         )}
 
-        {!isLoading && filtered.length === 0 && (
+        {!isLoading && !error && filtered.length === 0 && (
           <div className="flex flex-col items-center gap-2.5 rounded-surface border border-dashed border-border px-5 py-7 text-center">
             <span className="font-display text-heading-md font-bold text-fg">
-              Nada con ese filtro
+              {isFromCache
+                ? "Nada guardado con ese filtro"
+                : "Nada con ese filtro"}
             </span>
             <Button
               variant="secondary"

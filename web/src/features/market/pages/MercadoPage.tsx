@@ -4,7 +4,10 @@ import { RefreshCw, RotateCcw } from "lucide-react";
 import { MainLayout } from "@/shared/layout/MainLayout";
 import { Header, Spinner, Alert, Button, ConfirmSheet } from "@/shared/ui";
 import { formatApiError } from "@/shared/api";
+import { useIsOnline } from "@/features/market/hooks/useIsOnline";
 import { useMarket } from "@/features/market/hooks/useMarket";
+import { useRejectedOps } from "@/shared/hooks/useRejectedOps";
+import { isNetworkError } from "@/shared/sync/sendOrQueue";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { MarketItemCard } from "@/features/market/components/MarketItemCard";
 import { AddMarketItemForm } from "@/features/market/components/AddMarketItemForm";
@@ -36,6 +39,8 @@ export default function MercadoPage() {
     deleteItem,
     refetch,
   } = useMarket();
+  const online = useIsOnline();
+  const { rejected, dismiss } = useRejectedOps("market");
   const [regenerating, setRegenerating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -50,11 +55,20 @@ export default function MercadoPage() {
     setActionError(null);
     try {
       await deleteItem(pendingDelete.id);
-      setPendingDelete(null);
     } catch (err) {
       setActionError(formatApiError(err, "No se pudo eliminar el producto."));
     } finally {
       setDeleting(false);
+      setPendingDelete(null);
+    }
+  };
+
+  const handleToggle = async (id: number, bought: boolean) => {
+    setActionError(null);
+    try {
+      await toggleBought(id, bought);
+    } catch (err) {
+      setActionError(formatApiError(err, "No se pudo guardar el cambio."));
     }
   };
 
@@ -74,8 +88,10 @@ export default function MercadoPage() {
     setActionError(null);
     try {
       await addItem(item);
+      return true;
     } catch (err) {
       setActionError(formatApiError(err, "No se pudo agregar el producto."));
+      return false;
     }
   };
 
@@ -107,9 +123,16 @@ export default function MercadoPage() {
           title="Mercado"
         />
         <div className="flex flex-col gap-3 px-5 pt-4">
-          <Alert variant="destructive">
-            {formatApiError(error, "No se pudo cargar el mercado.")}
-          </Alert>
+          {isNetworkError(error) ? (
+            <Alert variant="info">
+              Necesitas conexión para ver tu mercado: todavía no hay uno
+              guardado en este dispositivo.
+            </Alert>
+          ) : (
+            <Alert variant="destructive">
+              {formatApiError(error, "No se pudo cargar el mercado.")}
+            </Alert>
+          )}
           <Button
             variant="secondary"
             onClick={refetch}
@@ -138,9 +161,31 @@ export default function MercadoPage() {
           {actionError}
         </Alert>
       )}
+      {rejected.length > 0 && (
+        <Alert
+          variant="destructive"
+          placement="floating"
+          onDismiss={dismiss}
+        >
+          No pudimos guardar un cambio en tu mercado. Quedó como estaba.
+        </Alert>
+      )}
       <Header eyebrow="Tu semana · Pro" eyebrowTone="primary" title="Mercado" />
 
       <div className="flex flex-col gap-4 px-5 pb-6 pt-4">
+        {!online ? (
+          <Alert variant="info">
+            Sin conexión. Puedes marcar y eliminar productos. Para agregar o
+            regenerar el mercado necesitas internet.
+          </Alert>
+        ) : (
+          market?.fromCache && (
+            <Alert variant="info">
+              No pudimos conectar con el servidor. Este es el último mercado
+              guardado.
+            </Alert>
+          )
+        )}
         <div className="flex items-center justify-between">
           <p className="m-0 font-body text-body-sm text-fg-muted">
             {unbought > 0
@@ -150,7 +195,7 @@ export default function MercadoPage() {
           <button
             type="button"
             onClick={handleRegenerate}
-            disabled={regenerating}
+            disabled={regenerating || !online}
             className="flex h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 font-body text-body-sm font-semibold text-fg transition-colors duration-150 hover:border-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
           >
             <RefreshCw
@@ -183,7 +228,7 @@ export default function MercadoPage() {
                   <MarketItemCard
                     key={item.id}
                     item={item}
-                    onToggleBought={toggleBought}
+                    onToggleBought={(id, bought) => void handleToggle(id, bought)}
                     onDelete={(id) => setPendingDelete({ id, name: item.name })}
                   />
                 ))}
@@ -194,6 +239,7 @@ export default function MercadoPage() {
 
         <AddMarketItemForm
           onAdd={handleAdd}
+          disabled={!online}
           baseFoods={baseFoods}
           existingNames={items.map((i) => i.name)}
         />

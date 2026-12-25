@@ -8,8 +8,12 @@ import {
 import { isApiError } from "@/shared/api";
 import { scannerApi } from "@/features/scanner/api/scannerApi";
 import { useScannerStore } from "@/features/scanner/stores/scanner";
-import { connectivityManager } from "@/shared/connectivity/connectivity";
-import { saveScanToCache, savePendingOp } from "@/shared/db/db";
+import {
+  generateIdempotencyKey,
+  savePendingOp,
+  saveScanToCache,
+} from "@/shared/db/db";
+import { sendOrQueue } from "@/shared/sync/sendOrQueue";
 import {
   assessImageQuality,
   fileToBase64,
@@ -62,44 +66,28 @@ export function useScanner(): UseScannerResult {
 
       const image_base64 = await fileToBase64(file);
       const media_type = getMediaType(file);
-      const idempotency_key =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const idempotency_key = generateIdempotencyKey();
 
-      if (!connectivityManager.isOnline()) {
-        await savePendingOp({
-          idempotencyKey: idempotency_key,
-          type: "scan",
-          endpoint: "/scanner/analyze/",
-          payload: { image_base64, media_type },
-        });
-        const err: ScannerError = {
-          status: 0,
-          code: "offline",
-          message:
-            "Sin conexión. Tu escaneo se procesará cuando vuelva la red.",
-        };
-        throw err;
-      }
-
-      try {
-        return await scannerApi.analyze({
-          image_base64,
-          media_type,
-          idempotency_key,
-        });
-      } catch (err) {
-        if (isApiError(err) && err.status === 0) {
+      return sendOrQueue<AnalyzeResponse>({
+        send: () =>
+          scannerApi.analyze({ image_base64, media_type, idempotency_key }),
+        queue: async () => {
           await savePendingOp({
             idempotencyKey: idempotency_key,
             type: "scan",
             endpoint: "/scanner/analyze/",
             payload: { image_base64, media_type },
           });
-        }
-        throw err;
-      }
+          // Saved, but there is no verdict to show until it is processed.
+          const err: ScannerError = {
+            status: 0,
+            code: "offline",
+            message:
+              "Sin conexión. Tu escaneo se procesará cuando vuelva la red.",
+          };
+          throw err;
+        },
+      });
     },
     onSuccess: (res) => {
       void saveScanToCache(res.data).catch(() => {});

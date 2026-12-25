@@ -4,11 +4,15 @@ from django.db import models
 
 class PendingOperation(models.Model):
     """
-    Log of every operation processed via /api/sync/batch/.
+    Ledger of every operation processed via /api/sync/batch/.
+
+    A ``synced`` row also marks its idempotency key as applied: a replay reads
+    the entity back through ``result_id`` instead of running the operation
+    again.
 
     The payload itself is NOT stored here — the client keeps it locally until
     the operation is acknowledged. This row is a thin audit trail: which
-    operation type, which idempotency key, the created entity id (if any),
+    operation type, which idempotency key, the affected entity id (if any),
     success / failure, and timestamps.
     """
 
@@ -16,12 +20,16 @@ class PendingOperation(models.Model):
     OP_MEAL = "meal"
     OP_FAVORITE = "favorite"
     OP_SHOPPING = "shopping"
+    OP_HEALTH = "health"
+    OP_MARKET = "market"
 
     OP_CHOICES = [
         (OP_SCAN, "Scan"),
         (OP_MEAL, "Meal entry"),
         (OP_FAVORITE, "Recipe favorite"),
         (OP_SHOPPING, "Shopping list item"),
+        (OP_HEALTH, "Daily health log"),
+        (OP_MARKET, "Market item"),
     ]
 
     STATUS_SYNCED = "synced"

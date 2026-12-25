@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { scannerApi } from "@/features/scanner/api/scannerApi";
+import { getCachedScan } from "@/shared/db/db";
+import { isNetworkError } from "@/shared/sync/sendOrQueue";
 import { mapScanEntry } from "@/features/scanner/mappers/scannerMapper";
 import type { ApiError } from "@/shared/types/http";
 import type {
@@ -20,7 +22,17 @@ export function useScanDetail(
 ): UseScanDetailResult {
   const query = useQuery<ScanEntry, ApiError>({
     queryKey: ["scans", "detail", id],
-    queryFn: () => scannerApi.getScan(id as number | string),
+    queryFn: async () => {
+      try {
+        return await scannerApi.getScan(id as number | string);
+      } catch (err) {
+        const cached = isNetworkError(err)
+          ? await getCachedScan(id as number | string).catch(() => undefined)
+          : undefined;
+        if (!cached) throw err;
+        return cached;
+      }
+    },
     enabled: id !== undefined,
   });
 

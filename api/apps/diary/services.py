@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from apps.diary.models import DayLog, MealEntry
+from apps.diary.models import DailyHealthLog, DayLog, MealEntry
 
 ZERO_DECIMAL = Decimal("0.0")
 
@@ -29,6 +29,27 @@ def create_meal_entry_for_user(*, user, validated_data, idempotency_key=None):
 
 def get_meal_entries_for_user(*, user):
     return MealEntry.objects.select_related("day_log").filter(day_log__user=user)
+
+
+def get_meal_entry_for_user(*, user, backend_id=None, idempotency_key=None):
+    """One of ``user``'s entries by pk, falling back to its idempotency key.
+
+    Returns ``None`` when neither matches; another user's row never does.
+    """
+    entries = get_meal_entries_for_user(user=user)
+    entry = None
+    if backend_id is not None:
+        entry = entries.filter(pk=backend_id).first()
+    if entry is None and idempotency_key is not None:
+        entry = entries.filter(idempotency_key=idempotency_key).first()
+    return entry
+
+
+def save_health_log_for_user(*, user, date, validated_data):
+    """Upsert the log of ``date`` with the given fields. Returns (log, created)."""
+    return DailyHealthLog.objects.update_or_create(
+        user=user, date=date, defaults=validated_data
+    )
 
 
 def get_week_summary_for_user(*, user, end_date=None):

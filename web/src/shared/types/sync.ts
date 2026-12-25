@@ -1,8 +1,19 @@
-export type SyncOpType = "scan" | "meal" | "favorite" | "shopping";
+export type SyncOpType =
+  | "scan"
+  | "meal"
+  | "favorite"
+  | "shopping"
+  | "health"
+  | "market";
 export type SyncOpStatus = "pending" | "synced" | "failed";
 
 export interface PendingOp {
   id?: number;
+  /**
+   * User the op belongs to; it is only ever sent with that user's session.
+   * Undefined on ops queued before this field existed.
+   */
+  accountId?: string | null;
   idempotencyKey: string;
   type: SyncOpType;
   endpoint?: string;

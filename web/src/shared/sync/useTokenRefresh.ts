@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import { authApi } from "@/features/auth/api/authApi";
+import { isSessionRejected } from "@/shared/api";
 import { tokenExpiresAtMs } from "@/shared/lib/jwtDecoder";
 import { connectivityManager } from "@/shared/connectivity/connectivity";
 import { useAuthStore } from "@/features/auth/stores/auth";
@@ -17,7 +18,7 @@ const REFRESH_BUFFER_SEC = Number(
  * 401 in the first place.
  *
  * - Success → store updated with the new token pair.
- * - Refresh rejected → session is cleared (refresh token expired / revoked).
+ * - Refresh rejected by the server → session is cleared (refresh token expired / revoked).
  * - Offline → skip; the reconnect + reactive 401 path will refresh on demand.
  */
 export function useTokenRefresh(): void {
@@ -53,7 +54,9 @@ export function useTokenRefresh(): void {
             store.setAccessToken(res.access);
           }
         })
-        .catch(() => clearAuth());
+        .catch((err: unknown) => {
+          if (isSessionRejected(err)) clearAuth();
+        });
     }, delay);
 
     return () => {

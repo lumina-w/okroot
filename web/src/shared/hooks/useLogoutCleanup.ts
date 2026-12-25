@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { clearUserData } from "@/shared/db/db";
+import { deleteLegacyApiCache } from "@/shared/db/legacyApiCache";
 import { syncStatusActions } from "@/shared/sync/store";
 import { subscriptionActions } from "@/features/payments/stores/subscription";
 
@@ -9,7 +10,10 @@ import { subscriptionActions } from "@/features/payments/stores/subscription";
  */
 export function useLogoutCleanup() {
   return useCallback(async () => {
-    await clearUserData().catch(() => {});
+    await Promise.all([
+      clearUserData().catch(() => {}),
+      deleteLegacyApiCache(),
+    ]);
     syncStatusActions.reset();
     subscriptionActions.reset();
   }, []);

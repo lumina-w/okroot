@@ -5,7 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.recipes.models import RecipeFavorite, ShoppingListItem
+from apps.recipes.models import ShoppingListItem
 from apps.recipes.serializers import (
     RecipeFavoriteCreateSerializer,
     RecipeFavoriteResponseSerializer,
@@ -33,6 +33,7 @@ from apps.recipes.services import (
     get_shopping_items_for_user,
     get_shopping_list_for_user,
     recommend_recipes_for_user,
+    unfavorite_recipe_for_user,
     update_shopping_item_for_user,
 )
 
@@ -202,10 +203,7 @@ class RecipeFavoriteView(RecipesAPIView):
     )
     def delete(self, request, pk):
         recipe = self._get_recipe(request, pk)
-        deleted, _ = RecipeFavorite.objects.filter(
-            user=request.user, recipe=recipe
-        ).delete()
-        if not deleted:
+        if unfavorite_recipe_for_user(user=request.user, recipe_id=recipe.pk) is None:
             return Response(
                 {
                     "error": "No encontrado.",

@@ -1,4 +1,4 @@
-import { configureApiAuth } from "@/shared/api/client";
+import { configureApiAuth, isSessionRejected } from "@/shared/api/client";
 import { authApi } from "@/features/auth/api/authApi";
 import { useAuthStore } from "@/features/auth/stores/auth";
 
@@ -23,7 +23,10 @@ export function initAuthBridge(): void {
           store.setAccessToken(res.access);
         }
         return res.access;
-      } catch {
+      } catch (err) {
+        // The caller gets this error instead of the 401, so it can queue the
+        // change when the connection was lost.
+        if (!isSessionRejected(err)) throw err;
         useAuthStore.getState().clearAuth();
         return null;
       }

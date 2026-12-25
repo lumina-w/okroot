@@ -3541,12 +3541,16 @@ components:
       - meal
       - favorite
       - shopping
+      - health
+      - market
       type: string
       description: |-
         * `scan` - scan
         * `meal` - meal
         * `favorite` - favorite
         * `shopping` - shopping
+        * `health` - health
+        * `market` - market
     UnreadableReasonEnum:
       enum:
       - blurry

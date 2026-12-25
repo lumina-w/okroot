@@ -12,6 +12,7 @@ export function mapShoppingItem(b: ShoppingItemBackend): ShoppingItem {
     unit: b.unit ?? "",
     category: b.category ?? "otros",
     checked: b.bought ?? false,
+    idempotencyKey: b.idempotency_key ?? null,
   };
 }
 

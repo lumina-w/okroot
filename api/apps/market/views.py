@@ -16,6 +16,7 @@ from apps.market.serializers import (
 )
 from apps.market.services import (
     base_foods_for_user,
+    get_market_item_for_user,
     get_week_start,
     regenerate_weekly_market,
 )
@@ -78,7 +79,7 @@ class MarketItemViewSet(viewsets.ViewSet):
     serializer_class = MarketItemSerializer
 
     def _get_item_or_404(self, request, pk):
-        return MarketItem.objects.filter(pk=pk, market__user=request.user).first()
+        return get_market_item_for_user(user=request.user, item_id=pk)
 
     def create(self, request):
         market = regenerate_weekly_market(request.user, force=False)

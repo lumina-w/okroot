@@ -61,6 +61,7 @@ export default function DiarioPage() {
   const [selectedDate, setSelectedDate] = useState<string>(todayIsoDate());
 
   const {
+    dayLog,
     entries,
     totals,
     isLoading: isDayLoading,
@@ -136,6 +137,9 @@ export default function DiarioPage() {
   const errorMsg = diaryError
     ? formatApiError(diaryError, "No se pudo cargar tu diario.")
     : null;
+
+  const isDayUnknown =
+    !isDayLoading && !diaryError && (!dayLog || dayLog.incomplete === true);
 
   const macroBars = [
     {
@@ -226,6 +230,12 @@ export default function DiarioPage() {
         />
 
         {errorMsg && <Alert variant="destructive">{errorMsg}</Alert>}
+        {isDayUnknown && (
+          <Alert variant="info">
+            Sin conexión. Este día no está guardado en tu dispositivo, así que
+            pueden faltar comidas.
+          </Alert>
+        )}
 
         {/* Calorie overview */}
         <div className="flex flex-col gap-4 rounded-surface bg-gradient-featured p-[22px] text-on-action">

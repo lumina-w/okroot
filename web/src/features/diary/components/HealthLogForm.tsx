@@ -79,8 +79,23 @@ interface HealthLogFieldsProps {
 function HealthLogFields({ log, isSaving, onSave }: HealthLogFieldsProps) {
   const [saved, setSaved] = useState(() => toValues(log));
   const [values, setValues] = useState(saved);
+  const [shownLog, setShownLog] = useState(log);
   const [glucoseUnreadable, setGlucoseUnreadable] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+
+  // A sync can replace the log, e.g. when the server rejects a queued save. Take
+  // its values, except in the fields being edited.
+  if (log !== shownLog) {
+    const next = toValues(log);
+    setShownLog(log);
+    setSaved(next);
+    setValues((v) => ({
+      skin: v.skin === saved.skin ? next.skin : v.skin,
+      energy: v.energy === saved.energy ? next.energy : v.energy,
+      glucose: v.glucose === saved.glucose ? next.glucose : v.glucose,
+      notes: v.notes === saved.notes ? next.notes : v.notes,
+    }));
+  }
 
   useEffect(() => {
     if (!justSaved) return;

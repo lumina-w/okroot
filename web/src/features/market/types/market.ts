@@ -42,6 +42,8 @@ export interface Market {
   id: number;
   date: string;
   items: MarketItem[];
+  /** Read from this device because the server did not answer. */
+  fromCache?: boolean;
 }
 
 export interface BaseFood {

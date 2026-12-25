@@ -88,6 +88,8 @@ export interface RecipeListResponse {
   previous: string | null;
   results: Recipe[];
   glycemicNote?: string | null;
+  /** Read from this device because the server did not answer. */
+  fromCache?: boolean;
 }
 
 export interface RecipeFavorite {

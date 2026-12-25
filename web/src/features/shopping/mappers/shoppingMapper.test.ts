@@ -20,6 +20,7 @@ describe("mapShoppingItem", () => {
       unit: "kg",
       category: "granos",
       checked: true,
+      idempotencyKey: null,
     });
   });
 
@@ -32,6 +33,7 @@ describe("mapShoppingItem", () => {
       unit: "",
       category: "otros",
       checked: false,
+      idempotencyKey: null,
     });
   });
 

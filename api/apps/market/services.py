@@ -29,6 +29,11 @@ def base_foods_for_user(user):
     return qs
 
 
+def get_market_item_for_user(*, user, item_id):
+    """One of ``user``'s items, or ``None``; another user's item never matches."""
+    return MarketItem.objects.filter(pk=item_id, market__user=user).first()
+
+
 def _existing_names(market) -> set:
     return {n.lower() for n in market.items.values_list("name", flat=True)}
 

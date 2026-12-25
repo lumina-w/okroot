@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { delay, http, HttpResponse } from "msw";
 
 import { HealthLogForm } from "@/features/diary/components/HealthLogForm";
 import { API_BASE_URL } from "@/shared/api";
+import { getPendingOps } from "@/shared/db/db";
+import { createQueryClient } from "@/shared/sync/queryClient";
 import { server } from "@/test/mocks/server";
+import { goOffline, goOnline, signIn } from "@/test/offline";
 
 const HEALTH_URL = `${API_BASE_URL}/diary/health/`;
 const DAY_1 = "2026-05-19";
@@ -44,8 +47,10 @@ function form(client: QueryClient, date: string) {
 }
 
 function renderForm(date = DAY_1) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  const client = createQueryClient();
+  client.setDefaultOptions({
+    ...client.getDefaultOptions(),
+    queries: { ...client.getDefaultOptions().queries, retry: false },
   });
   const view = render(form(client, date));
   return { showDate: (next: string) => view.rerender(form(client, next)) };
@@ -197,5 +202,38 @@ describe("HealthLogForm", () => {
     expect(
       await screen.findByText("1 día con registro de salud esta semana"),
     ).toBeInTheDocument();
+  });
+
+  it("cannot be saved offline for a day it does not know", async () => {
+    signIn();
+    goOffline();
+    try {
+      renderForm();
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Guardar/ })).toBeNull();
+      expect(screen.queryByLabelText("Notas")).toBeNull();
+    } finally {
+      goOnline();
+    }
+  });
+
+  it("saves offline, keeping what was not changed", async () => {
+    signIn();
+    renderForm();
+    await glucose();
+    goOffline();
+    try {
+      fireEvent.change(notes(), { target: { value: "Mejor" } });
+      fireEvent.click(saveButton());
+      await waitFor(async () =>
+        expect((await getPendingOps("pending")).map((o) => o.payload)).toEqual([
+          { date: DAY_1, notes: "Mejor" },
+        ]),
+      );
+      expect((await glucose()).value).toBe("95");
+      expect(notes().value).toBe("Mejor");
+    } finally {
+      goOnline();
+    }
   });
 });

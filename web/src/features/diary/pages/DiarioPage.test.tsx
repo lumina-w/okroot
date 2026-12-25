@@ -9,6 +9,7 @@ import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";
 import { initAuthBridge } from "@/shared/api";
 import { fakeProfile } from "@/test/mocks/handlers";
 import type { User } from "@/shared/types";
+import { goOffline, goOnline } from "@/test/offline";
 
 initAuthBridge();
 
@@ -79,5 +80,15 @@ describe("DiarioPage goals", () => {
     expect(
       await screen.findByRole("dialog", { name: "Editar comida" }),
     ).toBeInTheDocument();
+  });
+
+  it("does not present a day it never downloaded as an empty one", async () => {
+    goOffline();
+    try {
+      renderPage({ dailyCalorieTarget: 2000, macroTargets: null });
+      expect(await screen.findByText(/Sin conexión/)).toBeInTheDocument();
+    } finally {
+      goOnline();
+    }
   });
 });

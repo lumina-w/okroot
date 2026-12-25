@@ -45,6 +45,7 @@ export interface ShoppingItemBackend {
   unit?: string | null;
   category?: string | null;
   bought?: boolean;
+  idempotency_key?: string | null;
 }
 
 /**
@@ -60,6 +61,8 @@ export interface ShoppingItem {
   unit: string;
   category: string;
   checked: boolean;
+  /** Key the item was created with; queued changes find it by this. */
+  idempotencyKey?: string | null;
 }
 
 /**

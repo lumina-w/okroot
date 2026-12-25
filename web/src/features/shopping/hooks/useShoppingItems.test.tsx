@@ -1,22 +1,10 @@
-import { describe, expect, it, beforeEach, vi, type Mock } from "vitest";
+import { afterEach, describe, expect, it, beforeEach } from "vitest";
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
-import type { PropsWithChildren } from "react";
-
-const connectivity = vi.hoisted(() => ({ online: true }));
-
-vi.mock("@/shared/connectivity/connectivity", () => ({
-  connectivityManager: { isOnline: () => connectivity.online },
-}));
-
-vi.mock("@/shared/db/db", () => ({
-  generateIdempotencyKey: vi.fn(() => "key-1"),
-  savePendingOp: vi.fn(async () => 1),
-}));
 
 import { useShoppingItems } from "@/features/shopping/hooks/useShoppingItems";
-import * as db from "@/shared/db/db";
+import { getPendingOps } from "@/shared/db/db";
+import { appWrapper, dropConnection, goOffline, goOnline } from "@/test/offline";
 import { initAuthBridge, API_BASE_URL } from "@/shared/api";
 import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";
@@ -25,26 +13,20 @@ import { fakeProfile } from "@/test/mocks/handlers";
 
 initAuthBridge();
 
-const savePendingOp = db.savePendingOp as Mock;
+const UUID = /^[0-9a-f-]{36}$/;
+const queued = () => getPendingOps("pending");
 const ITEMS_URL = `${API_BASE_URL}/recipes/shopping-list/items/`;
 
-function wrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return ({ children }: PropsWithChildren) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-}
+const wrapper = () => appWrapper();
 
 function mockList(items: unknown[]) {
   server.use(http.get(ITEMS_URL, () => HttpResponse.json({ data: { items } })));
 }
 
+afterEach(goOnline);
+
 describe("useShoppingItems", () => {
   beforeEach(() => {
-    connectivity.online = true;
-    vi.clearAllMocks();
     localStorage.clear();
     useAuthStore.getState().clearAuth();
     useAuthStore.getState().setSession({
@@ -117,9 +99,9 @@ describe("useShoppingItems", () => {
 
     expect(posted).toMatchObject({
       name: "Huevo",
-      idempotency_key: "key-1",
+      idempotency_key: expect.stringMatching(UUID),
     });
-    expect(savePendingOp).not.toHaveBeenCalled();
+    expect(await queued()).toEqual([]);
     await waitFor(() =>
       expect(result.current.items.some((i) => i.name === "Huevo")).toBe(true),
     );
@@ -201,12 +183,11 @@ describe("useShoppingItems", () => {
 
   it("addItem queues a pending op and adds an optimistic item while offline", async () => {
     mockList([]);
-    connectivity.online = false;
-
     const { result } = renderHook(() => useShoppingItems(), {
       wrapper: wrapper(),
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    act(goOffline);
 
     await act(async () => {
       await result.current.addItem({
@@ -217,13 +198,14 @@ describe("useShoppingItems", () => {
       });
     });
 
-    expect(savePendingOp).toHaveBeenCalledTimes(1);
-    expect(savePendingOp.mock.calls[0][0]).toMatchObject({
+    const ops = await queued();
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
       type: "shopping",
       payload: {
         op: "create",
         name: "Manzana",
-        idempotency_key: "key-1",
+        idempotency_key: expect.stringMatching(UUID),
       },
     });
     await waitFor(() =>
@@ -255,14 +237,15 @@ describe("useShoppingItems", () => {
     });
     await waitFor(() => expect(result.current.items).toHaveLength(1));
 
-    connectivity.online = false;
+    act(goOffline);
     await act(async () => {
       await result.current.removeItem(5);
     });
 
     expect(deleteCalls).toBe(0);
-    expect(savePendingOp).toHaveBeenCalledTimes(1);
-    expect(savePendingOp.mock.calls[0][0]).toMatchObject({
+    const ops = await queued();
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
       type: "shopping",
       payload: { op: "delete", backend_id: 5 },
     });
@@ -285,19 +268,105 @@ describe("useShoppingItems", () => {
     });
     await waitFor(() => expect(result.current.items).toHaveLength(1));
 
-    connectivity.online = false;
+    act(goOffline);
     await act(async () => {
       await result.current.toggleChecked(6);
     });
 
-    expect(savePendingOp.mock.calls[0][0]).toMatchObject({
+    const ops = await queued();
+    expect(ops[0]).toMatchObject({
       type: "shopping",
       payload: { op: "update", backend_id: 6, bought: true },
     });
-    expect(savePendingOp.mock.calls[0][0].payload).not.toHaveProperty(
-      "checked",
-    );
+    expect(ops[0].payload).not.toHaveProperty("checked");
     await waitFor(() => expect(result.current.items[0].checked).toBe(true));
+  });
+
+  it("saves an item once when the connection drops mid-request", async () => {
+    mockList([]);
+    const { result } = renderHook(() => useShoppingItems(), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    let sentKey: unknown;
+    dropConnection();
+    server.use(
+      http.post(ITEMS_URL, async ({ request }) => {
+        sentKey = ((await request.json()) as Record<string, unknown>)
+          .idempotency_key;
+        return HttpResponse.error();
+      }),
+    );
+
+    await act(async () => {
+      await result.current.addItem({
+        name: "Pera",
+        quantity: 1,
+        unit: "unidad",
+        category: "frutas",
+      });
+    });
+    const ops = await queued();
+    expect(ops).toHaveLength(1);
+    expect(ops[0].payload.idempotency_key).toBe(sentKey);
+  });
+
+  it("shows the last downloaded list, with queued changes, offline", async () => {
+    mockList([
+      { id: 1, name: "Arroz", quantity: 1, unit: "kg", category: "granos", bought: false },
+    ]);
+    const online = renderHook(() => useShoppingItems(), { wrapper: wrapper() });
+    await waitFor(() => expect(online.result.current.items).toHaveLength(1));
+    act(goOffline);
+    await act(() => online.result.current.toggleChecked(1));
+
+    const reopened = renderHook(() => useShoppingItems(), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() =>
+      expect(reopened.result.current.items).toEqual([
+        expect.objectContaining({ name: "Arroz", checked: true }),
+      ]),
+    );
+  });
+
+  it("changes and deletes an item that was never sent, by its key", async () => {
+    mockList([]);
+    const { result } = renderHook(() => useShoppingItems(), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+    act(goOffline);
+    await act(async () => {
+      await result.current.addItem({
+        name: "Pera",
+        quantity: 1,
+        unit: "unidad",
+        category: "frutas",
+      });
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    const { id } = result.current.items[0];
+    const key = (await queued())[0].payload.idempotency_key;
+
+    await act(() => result.current.toggleChecked(id));
+    await act(() => result.current.updateQuantity(id, 4));
+    expect((await queued()).map((op) => op.payload)).toEqual([
+      expect.objectContaining({ op: "create" }),
+      { op: "update", idempotency_key: key, bought: true, quantity: 4 },
+    ]);
+    await waitFor(() =>
+      expect(result.current.items[0]).toMatchObject({
+        checked: true,
+        quantity: 4,
+      }),
+    );
+
+    await act(() => result.current.removeItem(id));
+    expect((await queued()).map((op) => op.payload)).toEqual([
+      { op: "delete", idempotency_key: key },
+    ]);
+    await waitFor(() => expect(result.current.items).toEqual([]));
   });
 
   it("surfaces a list load failure via isError/error", async () => {

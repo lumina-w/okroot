@@ -151,7 +151,7 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 ```json
 {
   "operations": [
-    {"type": "scan|meal|favorite|shopping", "endpoint": "...", "payload": {...}, "idempotency_key": "uuid"}
+    {"type": "scan|meal|favorite|shopping|health|market", "endpoint": "...", "payload": {...}, "idempotency_key": "uuid"}
   ]
 }
 ```
@@ -160,11 +160,41 @@ DRF returns **403** (not 401) when the token is missing or invalid, to avoid lea
 ```json
 {
   "data": {
-    "synced": [{"idempotency_key": "...", "type": "...", "entity_id": 1}],
-    "failed": [{"idempotency_key": "...", "type": "...", "error": "..."}]
-  }
+    "synced": [{"index": 0, "idempotency_key": "...", "type": "...", "result": {...}}],
+    "failed": [{"index": 1, "idempotency_key": "...", "error": "..."}]
+  },
+  "message": "..."
 }
 ```
+
+`result` is the serialized entity, or `{"deleted": true, "id": ...}` after a
+delete.
+
+**Payloads by type:**
+
+| Type | `op` | Payload |
+|------|------|---------|
+| `scan` | none | Body of `POST /scanner/analyze/` |
+| `meal` | `create` (default) | Body of `POST /diary/entries/`. The operation's `idempotency_key` becomes the entry's |
+| `meal` | `update`, `delete` | `backend_id` and/or `entry_idempotency_key` (the key the entry was created with), plus the fields to change |
+| `favorite` | `add` (default), `remove` | `recipe_id` |
+| `shopping` | `create`, `update`, `delete` | Item fields plus `idempotency_key` (the item's own) and/or `backend_id` |
+| `health` | none | `date` (required), `skin_status`, `glucose_mg_dl`, `energy_level`, `notes`. Saved by date: absent fields keep their value, `null` clears |
+| `market` | `update`, `delete` | `backend_id`, plus `is_purchased`, `name`, `quantity`, `unit`. Creating an item needs a connection |
+
+**Rules:**
+
+- Every operation needs its own `idempotency_key`. Reusing the key of a synced
+  operation never applies anything again: it returns the entity as it is now, or
+  the `deleted` form if it no longer exists. A failed operation can be retried
+  with the same key.
+- Operations run in order, so an update or delete can follow the create of the
+  same meal in one batch through `entry_idempotency_key`.
+- Lookups are limited to the user's own rows; another user's id counts as
+  missing. Updating a missing row fails, deleting or removing it succeeds.
+- An invalid operation goes to `failed` and the rest continue. The batch itself
+  answers 400 only when its envelope is invalid (unknown `type`, `payload` that
+  is not an object, invalid `idempotency_key`, no operations or more than 100).
 
 ---
 

@@ -202,6 +202,16 @@ def favorite_recipe_for_user(*, user, recipe, idempotency_key=None):
     return favorite, created
 
 
+def unfavorite_recipe_for_user(*, user, recipe_id):
+    """Remove the favorite. Returns its pk, or ``None`` when there was none."""
+    favorite = RecipeFavorite.objects.filter(user=user, recipe_id=recipe_id).first()
+    if favorite is None:
+        return None
+    favorite_id = favorite.pk
+    favorite.delete()
+    return favorite_id
+
+
 def get_available_recipes_for_user(*, user):
     recipes = Recipe.objects.filter(is_published=True)
 

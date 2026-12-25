@@ -1,16 +1,19 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 import App from "@/app/App";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
 import { NativeDeepLinkHandler } from "@/shared/components/NativeDeepLinkHandler";
+import { deleteLegacyApiCache } from "@/shared/db/legacyApiCache";
+import { createQueryClient } from "@/shared/sync/queryClient";
 import { initAuthBridge } from "@/shared/api";
 import { hydrateAuth } from "@/features/auth/stores/auth";
 import "@/styles/globals.css";
 
 initAuthBridge();
+void deleteLegacyApiCache();
 
 // After a redeploy, an open tab still references old chunk hashes. A lazy
 // import() then 404s — Suspense can't catch it, so without this the screen
@@ -23,15 +26,7 @@ window.addEventListener("vite:preloadError", () => {
   }
 });
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
+const queryClient = createQueryClient();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element in index.html");

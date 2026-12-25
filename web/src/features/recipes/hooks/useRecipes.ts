@@ -1,24 +1,16 @@
-import { useCallback } from "react";
 import {
   keepPreviousData,
-  useMutation,
   useQuery,
   useQueryClient,
-  type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 
-import { recipesApi } from "@/features/recipes/api/recipesApi";
+import { useToggleFavorite } from "@/features/recipes/hooks/useToggleFavorite";
+import { loadRecipes } from "@/features/recipes/lib/offlineRecipes";
 import { shoppingListApi } from "@/shared/api/shoppingListApi";
-import {
-  removeFavoriteFromCache,
-  saveFavoriteToCache,
-  saveRecipesToCache,
-} from "@/shared/db/db";
 import type { ApiError } from "@/shared/types/http";
 import type {
   Recipe,
-  RecipeFavorite,
   RecipeFilters,
   RecipeListResponse,
 } from "@/features/recipes/types/recipes";
@@ -30,63 +22,43 @@ export interface UseRecipesResult {
   hasNextPage: boolean;
   hasPrevPage: boolean;
   glycemicNote: string | null;
+  /** The list comes from this device because the server did not answer. */
+  isFromCache: boolean;
   isLoading: boolean;
   isFetching: boolean;
   error: ApiError | null;
   listQuery: UseQueryResult<RecipeListResponse, ApiError>;
-  addFavorite: (recipeId: number) => Promise<RecipeFavorite>;
-  removeFavorite: (recipeId: number) => Promise<void>;
+  /** Never rejects: a failed change goes back and sets `favoriteError`. */
+  setFavorite: (recipeId: number, favorited: boolean) => Promise<void>;
   isTogglingFavorite: boolean;
+  favoriteError: ApiError | null;
+  clearFavoriteError: () => void;
   shoppingList: ShoppingList | undefined;
   shoppingListError: ApiError | null;
   shoppingListQuery: UseQueryResult<ShoppingList, ApiError>;
-  addFavoriteMutation: UseMutationResult<RecipeFavorite, ApiError, number>;
-  removeFavoriteMutation: UseMutationResult<void, ApiError, number>;
 }
 
-export function useRecipes(filters?: RecipeFilters): UseRecipesResult {
+export function useRecipes(filters: RecipeFilters = {}): UseRecipesResult {
   const queryClient = useQueryClient();
-  const listKey = ["recipes", filters ?? {}] as const;
-  const shoppingKey = ["recipes", "shopping"] as const;
+  const listKey = ["recipes", filters] as const;
 
   const listQuery = useQuery<RecipeListResponse, ApiError>({
     queryKey: listKey,
-    queryFn: () => recipesApi.list(filters),
+    queryFn: () =>
+      loadRecipes(
+        filters,
+        queryClient.getQueryData<RecipeListResponse>(listKey),
+      ),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
+    networkMode: "always",
+    refetchOnReconnect: "always",
   });
 
-  if (listQuery.data?.results.length) {
-    void saveRecipesToCache(listQuery.data.results).catch(() => {});
-  }
-
-  const addFavoriteMutation = useMutation<RecipeFavorite, ApiError, number>({
-    mutationFn: (recipeId) => recipesApi.addFavorite(recipeId),
-    onSuccess: (fav) => {
-      void saveFavoriteToCache(fav).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: ["recipes"] });
-    },
-  });
-
-  const removeFavoriteMutation = useMutation<void, ApiError, number>({
-    mutationFn: (recipeId) => recipesApi.removeFavorite(recipeId),
-    onSuccess: (_v, recipeId) => {
-      void removeFavoriteFromCache(recipeId).catch(() => {});
-      queryClient.invalidateQueries({ queryKey: ["recipes"] });
-    },
-  });
-
-  const addFavorite = useCallback(
-    (id: number) => addFavoriteMutation.mutateAsync(id),
-    [addFavoriteMutation],
-  );
-  const removeFavorite = useCallback(
-    (id: number) => removeFavoriteMutation.mutateAsync(id),
-    [removeFavoriteMutation],
-  );
+  const favorite = useToggleFavorite();
 
   const shoppingListQuery = useQuery<ShoppingList, ApiError>({
-    queryKey: shoppingKey,
+    queryKey: ["recipes", "shopping"],
     queryFn: () => shoppingListApi.getShoppingList(),
     staleTime: 60 * 1000,
   });
@@ -97,18 +69,19 @@ export function useRecipes(filters?: RecipeFilters): UseRecipesResult {
     hasNextPage: Boolean(listQuery.data?.next),
     hasPrevPage: Boolean(listQuery.data?.previous),
     glycemicNote: listQuery.data?.glycemicNote ?? null,
+    isFromCache: listQuery.data?.fromCache ?? false,
     isLoading: listQuery.isLoading,
     isFetching: listQuery.isFetching,
     error: listQuery.error ?? null,
     listQuery,
-    addFavorite,
-    removeFavorite,
-    isTogglingFavorite:
-      addFavoriteMutation.isPending || removeFavoriteMutation.isPending,
+    setFavorite: async (recipeId, favorited) => {
+      await favorite.mutateAsync({ recipeId, favorited }).catch(() => {});
+    },
+    isTogglingFavorite: favorite.isPending,
+    favoriteError: favorite.error,
+    clearFavoriteError: favorite.reset,
     shoppingList: shoppingListQuery.data,
     shoppingListError: shoppingListQuery.error ?? null,
     shoppingListQuery,
-    addFavoriteMutation,
-    removeFavoriteMutation,
   };
 }

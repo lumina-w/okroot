@@ -10,6 +10,8 @@ import { useAuthStore } from "@/features/auth/stores/auth";
 import { mapUserProfileToUser } from "@/features/auth/mappers/userMapper";
 import { server } from "@/test/mocks/server";
 import { fakeProfile } from "@/test/mocks/handlers";
+import { saveScansToCache } from "@/shared/db/db";
+import { appWrapper, goOffline, goOnline } from "@/test/offline";
 
 initAuthBridge();
 
@@ -82,5 +84,30 @@ describe("useScanDetail", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.scan).toBeUndefined();
+  });
+
+  it("opens a scan saved on the device offline, by its URL id", async () => {
+    await saveScansToCache([
+      {
+        id: 7,
+        product_name: "Galletas de arroz",
+        verdict: "ok",
+        risk_level: "safe",
+        analysis_text: "Sin TACC.",
+        triggered_conditions: [],
+        scanned_at: "2026-05-24T14:03:11Z",
+      },
+    ]);
+    goOffline();
+    try {
+      const { result } = renderHook(() => useScanDetail("7"), {
+        wrapper: appWrapper(),
+      });
+      await waitFor(() =>
+        expect(result.current.scan?.productName).toBe("Galletas de arroz"),
+      );
+    } finally {
+      goOnline();
+    }
   });
 });

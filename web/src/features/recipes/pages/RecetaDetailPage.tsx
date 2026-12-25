@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Heart, ChevronLeft } from "lucide-react";
 
-import { Button, Spinner, StickyBar } from "@/shared/ui";
+import { Alert, Button, Spinner, StickyBar } from "@/shared/ui";
 import { MEAL_TYPE_LABEL } from "@/shared/lib/constants";
 import { useRecipeDetail } from "@/features/recipes/hooks/useRecipeDetail";
 import { AddToDiary } from "@/shared/ui/organisms/AddToDiary";
 import { isApiError } from "@/shared/api";
+import { useRejectedOps } from "@/shared/hooks/useRejectedOps";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
 import { cn } from "@/shared/lib/utils";
 
@@ -15,8 +17,23 @@ export default function RecetaDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { recipe, isLoading, error, toggleFavorite, isTogglingFavorite } =
-    useRecipeDetail(id);
+  const {
+    recipe,
+    isLoading,
+    error,
+    toggleFavorite,
+    isTogglingFavorite,
+    favoriteError,
+  } = useRecipeDetail(id);
+  const { rejected, dismiss } = useRejectedOps(
+    "favorite",
+    (op) => op.payload.recipe_id === recipe?.id,
+  );
+  const [dismissedError, setDismissedError] =
+    useState<typeof favoriteError>(null);
+  const favoriteFailed =
+    rejected.length > 0 ||
+    (favoriteError !== null && favoriteError !== dismissedError);
 
   usePageTitle(recipe?.name ?? "Receta");
 
@@ -108,6 +125,19 @@ export default function RecetaDetailPage() {
           </button>
         }
       />
+
+      {favoriteFailed && (
+        <Alert
+          variant="destructive"
+          placement="floating"
+          onDismiss={() => {
+            setDismissedError(favoriteError);
+            dismiss();
+          }}
+        >
+          No pudimos guardar el cambio en tus favoritas. Quedó como estaba.
+        </Alert>
+      )}
 
       {/* Hero */}
       <div

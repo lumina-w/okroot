@@ -1,18 +1,37 @@
 import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { isApiError } from "@/shared/api";
 import { shoppingListApi } from "@/shared/api/shoppingListApi";
-import { generateIdempotencyKey, savePendingOp } from "@/shared/db/db";
-import { connectivityManager } from "@/shared/connectivity/connectivity";
+import {
+  dropPendingOps,
+  generateIdempotencyKey,
+  getCachedShoppingList,
+  getPendingOp,
+  getQueuedOps,
+  replacePendingOp,
+  savePendingOp,
+  saveShoppingListToCache,
+  type NewPendingOp,
+} from "@/shared/db/db";
+import { isNetworkError, sendOrQueue } from "@/shared/sync/sendOrQueue";
+import { syncService } from "@/shared/sync/syncService";
 import { shoppingApi } from "@/features/shopping/api/shoppingApi";
 import { mapShoppingItems } from "@/features/shopping/mappers/shoppingMapper";
+import {
+  applyPendingItems,
+  editsItem,
+  itemFromCreateOp,
+  patchItem,
+  targetsItem,
+  type ItemRef,
+} from "@/features/shopping/lib/pendingShopping";
 import {
   annotateRotation,
   currentWeekNumber,
   visibleItems as computeVisibleItems,
 } from "@/features/shopping/lib/shoppingRotation";
 import type { ApiError } from "@/shared/types/http";
+import type { PendingOp } from "@/shared/types/sync";
 import type {
   AddShoppingListItemPayload,
   ShoppingListItem,
@@ -47,17 +66,6 @@ export interface UseShoppingItemsResult {
   refetch: () => void;
 }
 
-function optimisticItem(payload: AddShoppingListItemPayload): ShoppingItem {
-  return {
-    id: -Date.now(),
-    name: payload.name,
-    quantity: payload.quantity ?? 0,
-    unit: payload.unit ?? "",
-    category: payload.category ?? "otros",
-    checked: false,
-  };
-}
-
 function fromApiItem(item: ShoppingListItem): ShoppingItem {
   return {
     ...item,
@@ -67,42 +75,61 @@ function fromApiItem(item: ShoppingListItem): ShoppingItem {
   };
 }
 
-function mergeOptimisticUpdate(
-  existing: ShoppingItem | undefined,
+async function loadItems(): Promise<ShoppingItem[]> {
+  let items: ShoppingItem[];
+  try {
+    items = mapShoppingItems(await shoppingApi.listItems());
+    await saveShoppingListToCache(items).catch(() => {});
+  } catch (err) {
+    const cached = isNetworkError(err)
+      ? await getCachedShoppingList().catch(() => undefined)
+      : undefined;
+    if (!cached) throw err;
+    items = cached;
+  }
+  return applyPendingItems(
+    items,
+    await getQueuedOps("shopping").catch(() => []),
+  );
+}
+
+/**
+ * An item still in the queue has a temporary id, and may have been synced
+ * since it was drawn: its create op, kept for a few minutes, tells which.
+ */
+async function resolveItem(
   id: number,
-  payload: UpdateShoppingListItemPayload,
-): ShoppingItem {
-  const base = existing ?? {
-    id,
-    name: "",
-    quantity: 0,
-    unit: "",
-    category: "otros",
-    checked: false,
-  };
+  known: ShoppingItem | undefined,
+): Promise<ItemRef> {
+  if (id > 0) return { backendId: id, key: known?.idempotencyKey };
+  const create = await getPendingOp(-id);
+  if (!create) {
+    const gone: ApiError = {
+      status: 404,
+      code: "not_found",
+      message: "Este producto cambió. Actualiza la lista e intenta de nuevo.",
+    };
+    throw gone;
+  }
   return {
-    ...base,
-    id,
-    ...(payload.name !== undefined ? { name: payload.name } : {}),
-    ...(payload.quantity != null ? { quantity: payload.quantity } : {}),
-    ...(payload.unit != null ? { unit: payload.unit } : {}),
-    ...(payload.category != null ? { category: payload.category } : {}),
-    ...(payload.checked !== undefined ? { checked: payload.checked } : {}),
+    key: String(create.payload.idempotency_key),
+    ...(create.status === "synced" && typeof create.resultId === "number"
+      ? { backendId: create.resultId }
+      : {}),
   };
 }
 
-/** Queue a pending op so SyncService drains it to /sync/batch/ once online. */
-async function enqueue(
-  op: "create" | "update" | "delete",
-  payload: Record<string, unknown>,
-): Promise<void> {
-  await savePendingOp({
-    idempotencyKey: generateIdempotencyKey(),
-    type: "shopping",
-    endpoint: SHOPPING_ITEMS_ENDPOINT,
-    payload: { op, ...payload },
-  });
-}
+const refPayload = ({ backendId, key }: ItemRef) => ({
+  ...(backendId !== undefined ? { backend_id: backendId } : {}),
+  ...(key ? { idempotency_key: key } : {}),
+});
+
+const shoppingOp = (payload: Record<string, unknown>): NewPendingOp => ({
+  idempotencyKey: generateIdempotencyKey(),
+  type: "shopping",
+  endpoint: SHOPPING_ITEMS_ENDPOINT,
+  payload,
+});
 
 function toSyncPayload(payload: UpdateShoppingListItemPayload) {
   const { checked, ...fields } = payload;
@@ -114,10 +141,10 @@ function toSyncPayload(payload: UpdateShoppingListItemPayload) {
 
 /**
  * Persisted shopping-list items (`/recipes/shopping-list/items/`), reading
- * and writing through shared/api/shoppingListApi's CRUD — the one working
+ * and writing through shared/api/shoppingListApi's CRUD, the one working
  * backend integration for this resource. Online-first: mutations call the
- * API directly and only fall back to the offline pending-ops queue when the
- * call fails or the device is offline (see useDiary.ts for the same shape).
+ * API directly and are queued when it cannot be reached (see useDiary.ts for
+ * the same shape).
  */
 export function useShoppingItems(): UseShoppingItemsResult {
   const queryClient = useQueryClient();
@@ -125,8 +152,10 @@ export function useShoppingItems(): UseShoppingItemsResult {
 
   const itemsQuery = useQuery<ShoppingItem[], ApiError>({
     queryKey: ITEMS_KEY,
-    queryFn: () => shoppingApi.listItems().then(mapShoppingItems),
+    queryFn: loadItems,
     staleTime: 30 * 1000,
+    // What is on screen may be the device copy, however recent.
+    refetchOnReconnect: "always",
   });
 
   const items = useMemo(
@@ -138,33 +167,32 @@ export function useShoppingItems(): UseShoppingItemsResult {
     [items, weekNumber],
   );
 
+  const findItem = (id: number): ShoppingItem | undefined =>
+    queryClient
+      .getQueryData<ShoppingItem[]>(ITEMS_KEY)
+      ?.find((it) => it.id === id);
+
   const addMutation = useMutation<
     ShoppingItem,
     ApiError,
     AddShoppingListItemPayload
   >({
     mutationFn: async (payload) => {
-      const itemIdempotencyKey = generateIdempotencyKey();
-      if (!connectivityManager.isOnline()) {
-        await enqueue("create", {
-          ...payload,
-          idempotency_key: itemIdempotencyKey,
-        });
-        return optimisticItem(payload);
-      }
-      try {
-        return fromApiItem(
-          await shoppingListApi.addShoppingItem(payload, itemIdempotencyKey),
-        );
-      } catch (err) {
-        if (isApiError(err) && err.status === 0) {
-          await enqueue("create", {
+      const itemKey = generateIdempotencyKey();
+      return sendOrQueue({
+        send: async () => ({
+          ...fromApiItem(await shoppingListApi.addShoppingItem(payload, itemKey)),
+          idempotencyKey: itemKey,
+        }),
+        queue: async () => {
+          const op = shoppingOp({
+            op: "create",
             ...payload,
-            idempotency_key: itemIdempotencyKey,
+            idempotency_key: itemKey,
           });
-        }
-        throw err;
-      }
+          return itemFromCreateOp(await savePendingOp(op), op.payload);
+        },
+      });
     },
     onSuccess: (item) => {
       queryClient.setQueryData<ShoppingItem[]>(ITEMS_KEY, (prev) => [
@@ -180,52 +208,74 @@ export function useShoppingItems(): UseShoppingItemsResult {
     { id: number; payload: UpdateShoppingListItemPayload }
   >({
     mutationFn: async ({ id, payload }) => {
-      if (!connectivityManager.isOnline()) {
-        await enqueue("update", {
-          backend_id: id,
-          ...toSyncPayload(payload),
-        });
-        const existing = queryClient
-          .getQueryData<ShoppingItem[]>(ITEMS_KEY)
-          ?.find((it) => it.id === id);
-        return mergeOptimisticUpdate(existing, id, payload);
-      }
-      try {
-        return fromApiItem(
-          await shoppingListApi.updateShoppingItem(id, payload),
+      const known = findItem(id);
+      const ref = await resolveItem(id, known);
+      const { backendId } = ref;
+      const sameItem = (op: PendingOp) => editsItem(op, ref);
+      // Sent directly, this change would be overwritten by an older queued one.
+      const queueOnly =
+        backendId === undefined ||
+        (await getQueuedOps("shopping").catch(() => [])).some((op) =>
+          targetsItem(op, ref),
         );
-      } catch (err) {
-        if (isApiError(err) && err.status === 0) {
-          await enqueue("update", {
-            backend_id: id,
-            ...toSyncPayload(payload),
-          });
-        }
-        throw err;
-      }
+      const item = await sendOrQueue({
+        queueOnly,
+        send: async () => {
+          const saved = fromApiItem(
+            await shoppingListApi.updateShoppingItem(backendId ?? id, payload),
+          );
+          await dropPendingOps("shopping", sameItem).catch(() => {});
+          return { ...saved, idempotencyKey: ref.key };
+        },
+        queue: async () => {
+          const changes = toSyncPayload(payload);
+          await replacePendingOp("shopping", sameItem, (replaced) =>
+            shoppingOp(
+              Object.assign(
+                {},
+                ...replaced.map((op) => op.payload),
+                { op: "update", ...refPayload(ref) },
+                changes,
+              ) as Record<string, unknown>,
+            ),
+          );
+          return patchItem(known ?? itemFromCreateOp(-id, {}), changes);
+        },
+      });
+      if (queueOnly) void syncService.sync();
+      return item;
     },
-    onSuccess: (item) => {
+    onSuccess: (item, { id }) => {
       queryClient.setQueryData<ShoppingItem[]>(ITEMS_KEY, (prev) =>
-        (prev ?? []).map((it) => (it.id === item.id ? item : it)),
+        (prev ?? []).map((it) => (it.id === id ? item : it)),
       );
     },
   });
 
   const deleteMutation = useMutation<number, ApiError, number>({
     mutationFn: async (id) => {
-      if (!connectivityManager.isOnline()) {
-        await enqueue("delete", { backend_id: id });
-        return id;
-      }
-      try {
-        await shoppingListApi.deleteShoppingItem(id);
-        return id;
-      } catch (err) {
-        if (isApiError(err) && err.status === 0) {
-          await enqueue("delete", { backend_id: id });
-        }
-        throw err;
-      }
+      const ref = await resolveItem(id, findItem(id));
+      const { backendId } = ref;
+      const sameItem = (op: PendingOp) => targetsItem(op, ref);
+      const queueOnly = backendId === undefined;
+      await sendOrQueue({
+        queueOnly,
+        send: async () => {
+          await shoppingListApi.deleteShoppingItem(backendId ?? id);
+          await dropPendingOps("shopping", sameItem).catch(() => {});
+        },
+        // Queued even when it drops the create: that one may have reached the
+        // server before its connection was lost.
+        queue: async () => {
+          await replacePendingOp(
+            "shopping",
+            sameItem,
+            shoppingOp({ op: "delete", ...refPayload(ref) }),
+          );
+        },
+      });
+      if (queueOnly) void syncService.sync();
+      return id;
     },
     onSuccess: (id) => {
       queryClient.setQueryData<ShoppingItem[]>(ITEMS_KEY, (prev) =>

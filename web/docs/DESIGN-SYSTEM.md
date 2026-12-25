@@ -245,7 +245,7 @@ Logo OKroot 22px a la izquierda y avatar de iniciales de 44 (blanco, borde `bord
 Barra `fg` de 44 con radio 16, bajo el top bar. Contiene el texto, una píldora "Ver" violeta y una ✕ para cerrar. Se oculta para usuarios Pro, en /upgrade y /payments, tras cerrarla en la sesión y siempre en la app nativa.
 
 ### Offline / SyncStatusBadge (`shared/components/SyncStatusBadge.tsx`)
-Banner `fg` con punto `warning-fill` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos (con reintento) y sincronizado usan el mismo contenedor.
+Banner `fg` con punto `warning-fill` y el texto "Sin conexión. Todo se guarda aquí y se sincroniza solo.", más una píldora con el número de pendientes. Los estados de sincronizando, fallidos y sincronizado usan el mismo contenedor. Con cambios rechazados por el servidor dice "Un cambio no se pudo guardar." y la píldora de fallidos abre un `Sheet` ("Cambios sin guardar") con la lista y dos acciones: "Descartar" (secondary) y "Reintentar" (primary). Sin conexión, el Diario avisa con un `Alert` info cuando el día elegido no está guardado en el dispositivo.
 
 ### MealAccordion (`shared/ui/MealAccordion.tsx`)
 Card de radio 24. La cabecera lleva emoji, nombre (Bricolage 18/700), `kcal/meta` (solo las kcal si no hay meta) y un chevron que rota 200ms. Cada ítem muestra un punto de estado, nombre, línea de macros (`P 8 g · C 41 g`), lápiz de editar (44) y papelera (44). Termina con "Agregar alimento" (soft).
@@ -275,7 +275,10 @@ Aviso en Perfil, bajo el card de cabecera y sobre los tabs. Solo aparece cuando 
 Bloque "Para ti" en Recetas, sobre el contador. Scroll horizontal de `Card` de 224 de ancho con nombre, "min · kcal · g prot" y `Button` secondary "Ver receta". Solo en la primera página y sin búsqueda ni filtros. Se oculta mientras carga, si falla o si no hay resultados.
 
 ### Sugerencias de alimentos (`market/components/AddMarketItemForm.tsx`)
-Mientras se escribe en Mercado, hasta 5 `Button` secondary bajo el campo (grupo "Sugerencias"), sin los alimentos que ya están en la lista. Elegir uno completa el nombre; la unidad del catálogo se agrega al enviar. También se puede escribir un alimento libre.
+Mientras se escribe en Mercado, hasta 5 `Button` secondary bajo el campo (grupo "Sugerencias"), sin los alimentos que ya están en la lista. Elegir uno completa el nombre; la unidad del catálogo se agrega al enviar. También se puede escribir un alimento libre. Sin conexión, el campo y "Agregar al mercado" quedan deshabilitados. Si agregar falla, se conserva el nombre escrito.
+
+### Avisos sin conexión (Recetas y Mercado)
+`Alert` info dentro de la pantalla. Recetas: "Sin conexión. Ves las recetas guardadas en este dispositivo." Mercado: "Sin conexión. Puedes marcar y eliminar productos. Para agregar o regenerar el mercado necesitas internet.", con "Regenerar" deshabilitado. Si no hay un mercado guardado, se pide conexión en vez de mostrar el mercado vacío. Cuando el servidor rechaza un cambio guardado sin conexión, la pantalla vuelve al valor anterior y muestra un `Alert` destructive flotante que se cierra a mano.
 
 ### Gráficos (Insights)
 Barras de radio 10: en meta `#9433EA`, sobre la meta `#B8863A`, hoy `accent-muted` con borde violeta. La línea de meta es punteada, `1.5px border-accent`. En carga glucémica: baja `#047857`, media `#B8863A`, alta `#B23B3B`.
@@ -349,6 +352,8 @@ Fuera del alcance del rediseño: `/terms` y `/privacy`. Solo heredan tokens y ti
 
 | Versión | Fecha | Cambio |
 |---|---|---|
+| 2.0 | 2026-12-25 | Offline en Recetas y Mercado: favoritas, marcar y eliminar sin conexión, avisos de datos guardados y de cambios rechazados. Agregar y regenerar el mercado piden conexión |
+| 2.0 | 2026-12-25 | Offline: hoja "Cambios sin guardar" con reintentar y descartar desde `SyncStatusBadge`, y aviso en el Diario cuando el día no está en el dispositivo |
 | 2.0 | 2026-12-25 | Perfil: aviso para confirmar el correo con "Reenviar correo", preferencia de ingredientes locales y altura en metros con dos decimales. Toast de cuenta reactivada. Recetas: bloque "Para ti". Mercado: sugerencias de alimentos al agregar |
 | 2.0 | 2026-12-25 | `AddToDiary` reemplaza a `VerdictCard` (eliminado, no se usaba). Editar comidas en el Diario, metas del usuario en vez de valores fijos y selección en la lista de compras de recetas |
 | 2.0 | 2026-11-27 | Reorganización de `src/shared/ui/` en `atoms/`, `molecules/` y `organisms/` (manteniendo el barrel `index.ts`), organismo `BarChart` compartido para `WeeklyChart` y `GlycemicWidget`, unificación de estilos de veredicto en `shared/lib/verdictTheme.ts`, migración de `UpgradePrompt` sobre `Sheet` y eliminación de alias/tokens legados de Root v1.0 |

@@ -9,7 +9,9 @@ import type {
 } from "@/features/market/types/market";
 
 interface AddMarketItemFormProps {
-  onAdd: (item: AddMarketItemPayload) => Promise<void>;
+  /** Resolve to false when it was not added, to keep the typed name. */
+  onAdd: (item: AddMarketItemPayload) => Promise<boolean | void>;
+  disabled?: boolean;
   baseFoods?: BaseFood[];
   /** Names already in the market, never suggested again. */
   existingNames?: string[];
@@ -17,6 +19,7 @@ interface AddMarketItemFormProps {
 
 export function AddMarketItemForm({
   onAdd,
+  disabled = false,
   baseFoods = [],
   existingNames = [],
 }: AddMarketItemFormProps) {
@@ -31,8 +34,8 @@ export function AddMarketItemForm({
     setLoading(true);
     try {
       const unit = findBaseFood(baseFoods, trimmed)?.defaultUnit;
-      await onAdd({ name: trimmed, ...(unit ? { unit } : {}) });
-      setName("");
+      const added = await onAdd({ name: trimmed, ...(unit ? { unit } : {}) });
+      if (added !== false) setName("");
     } finally {
       setLoading(false);
     }
@@ -52,8 +55,9 @@ export function AddMarketItemForm({
         value={name}
         onChange={(e) => setName(e.target.value)}
         autoComplete="off"
+        disabled={disabled}
       />
-      {suggestions.length > 0 && (
+      {!disabled && suggestions.length > 0 && (
         <div
           role="group"
           aria-label="Sugerencias"
@@ -74,7 +78,7 @@ export function AddMarketItemForm({
       <Button
         type="submit"
         variant="secondary"
-        disabled={!name.trim() || loading}
+        disabled={disabled || !name.trim() || loading}
         aria-busy={loading}
         icon={<Plus size={18} strokeWidth={1.8} aria-hidden="true" />}
       >

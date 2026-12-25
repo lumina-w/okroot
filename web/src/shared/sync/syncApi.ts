@@ -20,12 +20,13 @@ export interface BatchSyncResponse {
 }
 
 export const syncApi = {
-  batchSync(ops: (PendingOp & { id: number })[]): Promise<BatchSyncResponse> {
+  batchSync(ops: PendingOp[]): Promise<BatchSyncResponse> {
     if (ops.length > SYNC_BATCH_MAX) {
       throw new Error(`Batch exceeds max ${SYNC_BATCH_MAX} operations`);
     }
     return request<unknown>(apiRoutes.sync.batch, {
       method: "POST",
+      skipGlobalLoader: true,
       body: {
         operations: ops.map((op) => ({
           idempotency_key: op.idempotencyKey,

@@ -1,10 +1,22 @@
-import { SYNC_BATCH_MAX, syncApi } from "@/shared/sync/syncApi";
+import { isApiError } from "@/shared/api";
+import { connectivityManager } from "@/shared/connectivity/connectivity";
+import {
+  SYNC_BATCH_MAX,
+  syncApi,
+  type BatchSyncResponse,
+} from "@/shared/sync/syncApi";
 import {
   clearOldSyncedOps,
   countPendingOps,
+  currentAccountId,
+  deleteFailedOps,
   getPendingOps,
+  releaseOps,
+  requeueFailedOps,
+  reserveOps,
   updatePendingOp,
 } from "@/shared/db/db";
+import { cacheSyncedResult } from "@/shared/sync/cacheSyncedResult";
 import { syncStatusActions } from "@/shared/sync/store";
 import type { PendingOp } from "@/shared/types/sync";
 
@@ -14,10 +26,32 @@ const SYNCED_TTL_MINUTES = 5;
 const RETRY_DELAYS_MS = [1000, 5000, 30000] as const;
 const MAX_RETRIES = RETRY_DELAYS_MS.length;
 
+/**
+ * The server refused the batch as a whole because of its contents, so sending
+ * it again unchanged can never work.
+ */
+const REJECTED_BATCH_STATUSES = new Set([400, 413, 422]);
+
+type StoredOp = PendingOp & { id: number };
+
+const isStored = (op: PendingOp): op is StoredOp => op.id !== undefined;
+
 export interface SyncSummary {
   syncedCount: number;
   failedCount: number;
   retryScheduledCount: number;
+}
+
+const emptySummary = (): SyncSummary => ({
+  syncedCount: 0,
+  failedCount: 0,
+  retryScheduledCount: 0,
+});
+
+function addTo(total: SyncSummary, part: SyncSummary): void {
+  total.syncedCount += part.syncedCount;
+  total.failedCount += part.failedCount;
+  total.retryScheduledCount += part.retryScheduledCount;
 }
 
 type Listener = (summary: SyncSummary) => void;
@@ -27,6 +61,8 @@ export class SyncManager {
   private currentRun: Promise<SyncSummary> | null = null;
   private listeners = new Set<Listener>();
   private retryTimers = new Set<ReturnType<typeof setTimeout>>();
+  /** Consecutive batches that got no verdict on their ops. */
+  private outages = 0;
 
   onSync(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -40,7 +76,7 @@ export class SyncManager {
   /** Drains all `pending` ops in FIFO order, in chunks of SYNC_BATCH_MAX. */
   async syncAll(): Promise<SyncSummary> {
     if (this.isRunning) {
-      return { syncedCount: 0, failedCount: 0, retryScheduledCount: 0 };
+      return emptySummary();
     }
     this.currentRun = this.drain();
     return this.currentRun;
@@ -62,27 +98,40 @@ export class SyncManager {
     return this.syncAll();
   }
 
+  /** Gives the rejected ops another set of attempts. */
+  async retryFailed(): Promise<SyncSummary> {
+    await requeueFailedOps();
+    return this.syncAfterCurrent();
+  }
+
+  /** Forgets the rejected ops; what they changed is lost. */
+  async discardFailed(): Promise<void> {
+    await deleteFailedOps();
+    syncStatusActions.setError(null);
+    await this.refreshStatusCounts();
+  }
+
   private async drain(): Promise<SyncSummary> {
+    const account = currentAccountId();
+    if (account === null) return emptySummary();
     this.isRunning = true;
     syncStatusActions.setSyncing(true);
-    const summary: SyncSummary = {
-      syncedCount: 0,
-      failedCount: 0,
-      retryScheduledCount: 0,
-    };
+    const summary = emptySummary();
     try {
-      const pending = (await getPendingOps("pending"))
-        .filter(
-          (op): op is PendingOp & { id: number } => typeof op.id === "number",
-        )
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const pending = (await getPendingOps("pending")).filter(isStored);
 
       for (let i = 0; i < pending.length; i += SYNC_BATCH_MAX) {
-        const batch = pending.slice(i, i + SYNC_BATCH_MAX);
-        const result = await this.processBatch(batch);
-        summary.syncedCount += result.syncedCount;
-        summary.failedCount += result.failedCount;
-        summary.retryScheduledCount += result.retryScheduledCount;
+        const ids = pending.slice(i, i + SYNC_BATCH_MAX).map((op) => op.id);
+        const outagesBefore = this.outages;
+        try {
+          const batch = (await reserveOps(ids)).filter(isStored);
+          // The request would carry the token of whoever signed in meanwhile.
+          if (currentAccountId() !== account) break;
+          if (batch.length > 0) addTo(summary, await this.processBatch(batch));
+        } finally {
+          releaseOps(ids);
+        }
+        if (this.outages > outagesBefore) break;
       }
 
       if (summary.syncedCount > 0) syncStatusActions.markSynced();
@@ -134,85 +183,99 @@ export class SyncManager {
     }
   }
 
-  private async processBatch(
-    ops: (PendingOp & { id: number })[],
-  ): Promise<SyncSummary> {
-    const summary: SyncSummary = {
-      syncedCount: 0,
-      failedCount: 0,
-      retryScheduledCount: 0,
-    };
+  private async processBatch(ops: StoredOp[]): Promise<SyncSummary> {
+    const summary = emptySummary();
+    let response: BatchSyncResponse;
     try {
-      const response = await syncApi.batchSync(ops);
-
-      for (const item of response.synced) {
-        const op = ops[item.index];
-        if (!op) continue;
-        const rid =
-          item.result && typeof item.result === "object" && "id" in item.result
-            ? (item.result.id ?? null)
-            : null;
-        await updatePendingOp(op.id, {
-          status: "synced",
-          resultId: rid,
-          syncedAt: new Date(),
-          error: null,
-        });
-        summary.syncedCount += 1;
-      }
-
-      for (const item of response.failed) {
-        const op = ops[item.index];
-        if (!op) continue;
-        const nextRetry = op.retryCount + 1;
-        if (nextRetry < MAX_RETRIES) {
-          await updatePendingOp(op.id, {
-            retryCount: nextRetry,
-            error: item.error,
-          });
-          this.scheduleRetry(op.id, nextRetry);
-          summary.retryScheduledCount += 1;
-        } else {
-          await updatePendingOp(op.id, {
-            status: "failed",
-            error: item.error ?? "Max retries exceeded",
-            syncedAt: new Date(),
-          });
-          summary.failedCount += 1;
-        }
-      }
+      response = await syncApi.batchSync(ops);
     } catch (err) {
-      // Whole-batch failure (network / 5xx) — retry each op individually.
-      const message = err instanceof Error ? err.message : "Network error";
-      for (const op of ops) {
-        const nextRetry = op.retryCount + 1;
-        if (nextRetry < MAX_RETRIES) {
-          await updatePendingOp(op.id, {
-            retryCount: nextRetry,
-            error: message,
-          });
-          this.scheduleRetry(op.id, nextRetry);
-          summary.retryScheduledCount += 1;
-        } else {
-          await updatePendingOp(op.id, {
-            status: "failed",
-            error: "Max retries exceeded",
-            syncedAt: new Date(),
-          });
-          summary.failedCount += 1;
-        }
+      return this.handleBatchError(ops, err);
+    }
+    this.outages = 0;
+
+    for (const item of response.synced) {
+      const op = ops[item.index];
+      if (!op) continue;
+      await cacheSyncedResult(op, item.result).catch(() => {
+        /* the next refetch brings it */
+      });
+      await updatePendingOp(op.id, {
+        status: "synced",
+        resultId: item.result?.id ?? null,
+        syncedAt: new Date(),
+        error: null,
+      });
+      summary.syncedCount += 1;
+    }
+
+    for (const item of response.failed) {
+      const op = ops[item.index];
+      if (!op) continue;
+      const nextRetry = op.retryCount + 1;
+      if (nextRetry < MAX_RETRIES) {
+        await updatePendingOp(op.id, {
+          retryCount: nextRetry,
+          error: item.error,
+        });
+        this.scheduleRetry(nextRetry);
+        summary.retryScheduledCount += 1;
+      } else {
+        await this.markFailed(op, item.error);
+        summary.failedCount += 1;
       }
     }
     return summary;
   }
 
-  private scheduleRetry(_opId: number, nextRetry: number): void {
-    const delay =
-      RETRY_DELAYS_MS[Math.min(nextRetry - 1, RETRY_DELAYS_MS.length - 1)];
-    const timer = setTimeout(() => {
-      this.retryTimers.delete(timer);
-      void this.syncAll();
-    }, delay);
+  private async handleBatchError(
+    ops: StoredOp[],
+    err: unknown,
+  ): Promise<SyncSummary> {
+    const summary = emptySummary();
+    const message =
+      isApiError(err) || err instanceof Error ? err.message : "Network error";
+
+    if (isApiError(err) && REJECTED_BATCH_STATUSES.has(err.status)) {
+      if (ops.length === 1) {
+        await this.markFailed(ops[0], message);
+        summary.failedCount = 1;
+        return summary;
+      }
+      // One bad op makes the server refuse all of them: split to isolate it.
+      const middle = Math.ceil(ops.length / 2);
+      for (const half of [ops.slice(0, middle), ops.slice(middle)]) {
+        const outagesBefore = this.outages;
+        addTo(summary, await this.processBatch(half));
+        if (this.outages > outagesBefore) break;
+      }
+      return summary;
+    }
+
+    // No verdict on the ops themselves (no network, 5xx, expired session): they
+    // stay queued without using up their attempts.
+    this.outages += 1;
+    for (const op of ops) await updatePendingOp(op.id, { error: message });
+    if (this.outages <= RETRY_DELAYS_MS.length)
+      this.scheduleRetry(this.outages);
+    summary.retryScheduledCount = ops.length;
+    return summary;
+  }
+
+  private async markFailed(op: StoredOp, error?: string): Promise<void> {
+    await updatePendingOp(op.id, {
+      status: "failed",
+      error: error ?? "Max retries exceeded",
+    });
+  }
+
+  private scheduleRetry(attempt: number): void {
+    const timer = setTimeout(
+      () => {
+        this.retryTimers.delete(timer);
+        if (connectivityManager.isOnline()) void this.syncAll();
+      },
+      RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length) - 1],
+    );
     this.retryTimers.add(timer);
   }
 }

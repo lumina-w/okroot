@@ -9,6 +9,7 @@ import {
 
 import { triggersApi } from "@/features/auth/api/authApi";
 import { useAuthStore } from "@/features/auth/stores/auth";
+import { db } from "@/shared/db/db";
 import type { ApiError } from "@/shared/types/http";
 import type {
   AddTriggerPayload,
@@ -41,7 +42,11 @@ export function useTriggers(): UseTriggersResult {
 
   const addMutation = useMutation<UserTrigger, ApiError, AddTriggerPayload>({
     mutationFn: (payload) => triggersApi.add(payload),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Only the server knows which recipes contain the new ingredient, so the
+      // ones saved for offline use can no longer be trusted.
+      await db.recipes.clear().catch(() => {});
+      queryClient.invalidateQueries({ queryKey: ["recipes"] });
       queryClient.invalidateQueries({ queryKey: ["triggers"] });
     },
   });

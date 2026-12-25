@@ -134,6 +134,16 @@ export function isApiError(err: unknown): err is ApiError {
   );
 }
 
+const SESSION_REJECTED_STATUSES = new Set([400, 401, 403]);
+
+/**
+ * The server refused the refresh token. A lost connection, a 429 or a 5xx says
+ * nothing about the session, so it must survive those.
+ */
+export function isSessionRejected(err: unknown): boolean {
+  return isApiError(err) && SESSION_REJECTED_STATUSES.has(err.status);
+}
+
 /**
  * Unwrap the backend's standard `{ data, message }` envelope. Most JWT
  * endpoints (me, profile, onboarding, …) wrap their payload in `data`,

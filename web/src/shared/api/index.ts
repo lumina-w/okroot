@@ -3,6 +3,7 @@ export {
   configureApiAuth,
   apiErrorDetail,
   isApiError,
+  isSessionRejected,
   unwrapData,
   API_BASE_URL,
   apiRoutes,
