@@ -1,0 +1,20 @@
+# Fallback for builds that use the repository root as context without their own
+# <Dockerfile>.dockerignore, such as deploy/Dockerfile.nginx. Never send secrets
+# or local state to a build.
+.git
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+**/node_modules
+**/.venv
+**/__pycache__
+**/dist
+**/coverage
+**/.turbo
+**/storybook-static
+**/playwright-report
+**/test-results
+.agents
+.backups
+*.sqlite3

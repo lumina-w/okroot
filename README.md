@@ -1,9 +1,9 @@
 <h1 align="left">
-  <img src="assets/icon.png" width="32px" valign="middle" alt="OKroot logo">
+  <img src="web/assets/icon.png" width="32px" valign="middle" alt="OKroot logo">
   OKroot • API
 </h1>
 
-![Main banner](assets/banner-main.png)
+![Main banner](web/assets/banner-main.png)
 
 > OKroot is the backend for a nutrition PWA built for people living with celiac disease, diabetes, and/or lactose intolerance. Authenticated users scan food labels for an AI risk verdict tailored to their conditions, log meals and health signals, discover safe recipes, and track weekly progress. It deploys to a Hostinger VPS with Docker Compose and Nginx.
 
@@ -383,7 +383,7 @@ okroot/
 ├── compose.yml           # Local dev: api (dev stage) + PostgreSQL 16
 ├── Makefile              # Every local command, run in Docker
 ├── package.json          # pnpm workspace root: the standard monorepo commands
-├── pnpm-workspace.yaml   # Workspace packages: api, web, ui and page
+├── pnpm-workspace.yaml   # Workspace packages: api, web, ui, page and docs
 ├── turbo.json            # Turborepo tasks
 ├── lefthook.yml          # Git hooks: ruff format and commitlint
 └── scripts/              # help, local-only guard and the api container wrapper
@@ -453,10 +453,10 @@ OKroot is **not** open source. It is proprietary software owned by Lúmina W S.A
 
 ## Contact
 
-![Footer banner](assets/banner-footer.png)
+![Footer banner](web/assets/banner-footer.png)
 
 <h3 align="left">
-  <img src="assets/logo-w.png" width="48px" valign="middle" alt="Lúmina W">
+  <img src="web/assets/logo-w.png" width="48px" valign="middle" alt="Lúmina W">
   Valentina Ramírez • Lúmina W
 </h3>
 
