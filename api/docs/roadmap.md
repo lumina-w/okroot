@@ -62,6 +62,13 @@ Product-wide items: owner decisions and business work that span the OKroot repos
 - [ ] **Re-register the `okroot-vps` deploy runner** with `register-deploy-runner.sh --reconfigure` (user `okroot-runner`, directory `/opt/actions-runner/okroot-deploy`). Depends on: the owner.
 - [ ] **Replace the old `/root/register-deploy-runner.sh` on the VPS** with the engineering-standards copy. Depends on: the owner (root SSH is closed).
 
+## Deploy scripts
+
+- [ ] **Run `deploy/smoke.sh` in `cd.yml`** after `deploy/deploy.sh`: the monorepo commands standard says CD always runs the smoke tests.
+- [ ] **Move `deploy/deploy.sh` to the standard interface** (`--env`, `--api`, `--web`, automatic rollback on failure), together with `cd.yml`; `deploy/set-image-digest.sh` and `deploy/deploy-front.sh` can go then.
+- [ ] **Serve `/version.json` from `web`** so `deploy/health.sh` can check the deployed version, as the standard asks.
+- [ ] **Production tags of `web`**: `web-vX.Y.Z` points at the staging build, whose API URL is `stg.okroot.co`; `deploy/rollback.sh` refuses it in production. Either tag the `main` build or make the API URL a runtime value.
+
 ## Monorepo migration
 
 OKroot is the pilot of the product monorepo ([monorepo standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/monorepo-standard.md), engineering-standards v3.1.0). This repository becomes `lumina-w/okroot`: the Django project moves to `api/`, the deploy files to `deploy/`, and okroot-front, okroot-page and okroot-docs are imported as `web/`, `page/` and `docs/`, with a new `ui/` library.

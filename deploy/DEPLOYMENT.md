@@ -366,31 +366,55 @@ For every component:
 
 No deployment command contains `docker compose build` or `docker build`.
 
+## Operating an environment
+
+Every script takes `--env stg` or `--env prod` and runs from the checkout of that
+environment. `--env` does not choose the stack: it is checked against
+`OKROOT_DEPLOYMENT_ENV` of the `.env` (or of `OKROOT_ENV_FILE`), and the script
+stops on a mismatch. Components are named `api` and `web`; in Compose those
+services are still called `web` and `front`.
+
+| Command | What it does |
+|---|---|
+| `deploy/status.sh --env <env>` | Version, tag and digest of api and web, and the state of each service |
+| `deploy/health.sh --env <env>` | `GET /api/health/` and the web app |
+| `deploy/smoke.sh --env <env>` | Read-only smoke tests: web app, api, database, closed endpoints |
+| `deploy/logs.sh --env <env> <api, web, nginx or db> [--follow]` | Last 200 log lines of a service |
+| `deploy/migrate.sh --env <env> [--plan]` | Backs up and migrates; `--plan` only prints the migrations |
+| `deploy/manage.sh --env <env> -- <command>` | One Django management command, recorded in `logs/<compose-project>-manage.log` |
+| `deploy/rollback.sh` | See [Rollback](#rollback) |
+| `deploy/backup.sh --env <env>` | Encrypted PostgreSQL backup, the same one the cron makes |
+| `deploy/restore.sh --env <env> <file>` | Replaces the database with a decrypted backup, after confirmation |
+
+`manage.sh` writes the arguments to its log: never pass a secret in them.
+
 ## Rollback
 
-Manual web rollback (restores the previous digest if the internal health
-check fails):
+Run it from the checkout of the environment. It changes one component, by image
+tag (`stg-<commit>` or `main-<commit>`, as `deploy/status.sh` prints it, or an
+`api-v*` release tag) or by digest, and starts the running image again when the
+earlier one does not become healthy:
 
 ```bash
-OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash deploy/deploy-front.sh sha256:<previous-okroot-web-digest>
+bash deploy/rollback.sh --env <stg or prod> --component <api or web> --to <tag or digest>
 ```
 
-Backend rollback:
-
-```bash
-OKROOT_ENV_FILE=<environment-file> \
-bash deploy/set-image-digest.sh api sha256:<previous-api-digest>
-
-OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> bash deploy/deploy.sh
-```
+- An image that is no longer on the VPS is pulled, which needs a GHCR login with
+  a read-only token.
+- The web image has the API URL of its environment baked in, and the `web-v*`
+  release tags point at the staging build. The script therefore refuses a web
+  image that was not built for the environment: in production use
+  `main-<commit>`.
+- The next CD run that builds the component replaces the digest again.
 
 Migrations are not automatically reversed. Restore a matching backup only
 after reviewing the migration and accepting that newer data will be replaced:
 
 ```bash
-OKROOT_ENV_FILE=<environment-file> COMPOSE_PROJECT_NAME=<project> \
-bash deploy/restore-pg.sh <decrypted-backup>.sql.gz
+stack=(docker compose --project-name <project> --env-file <environment-file> -f deploy/docker-compose.prod.yml)
+"${stack[@]}" stop web     # the api: PostgreSQL does not drop a database with open connections
+bash deploy/restore.sh --env <stg or prod> <decrypted-backup>.sql.gz
+"${stack[@]}" start web
 ```
 
 Backups are `<backup>.sql.gz.age`. Copy one off the server, decrypt it with the

@@ -375,7 +375,7 @@ okroot/
 │   ├── docker-compose.prod.yml   # PostgreSQL, API, frontend and reverse proxy
 │   ├── docker-compose.local.yml  # The production images locally, behind nginx
 │   ├── nginx/            # Reverse proxy configuration
-│   ├── *.sh              # Backup, restore, cron, digest and validation scripts
+│   ├── *.sh              # Status, health, smoke, logs, rollback, migrate, manage, backup, restore and cron scripts
 │   └── tests/            # Tests of the deploy scripts
 ├── .env.example
 ├── CLAUDE.md             # Architecture + conventions for AI assistants

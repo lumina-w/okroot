@@ -389,8 +389,10 @@ Read-only and local verification: `git status|log|diff|branch -a`, `make lint`,
 - Static files: WhiteNoise (`CompressedManifestStaticFilesStorage`).
 - Runbook: `deploy/DEPLOYMENT.md`. Staging and production use isolated Compose
   projects behind host Nginx. `deploy/validate-production.sh` must pass before any
-  deploy; `deploy/deploy-front.sh` (manual web rollback) restores the previous
-  digest if the internal health check fails.
+  deploy; `deploy/rollback.sh` returns one component to an earlier image and
+  restores the running digest if the health check fails. The operation scripts
+  (`status`, `health`, `smoke`, `logs`, `migrate`, `manage`...) take
+  `--env stg|prod` and refuse to run on another environment's `.env`.
 
 ## Offline-first sync
 
