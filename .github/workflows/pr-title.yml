@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   pr-title:
-    uses: lumina-w/engineering-standards/.github/workflows/shared-pr-title.yml@v3.1.5
+    uses: lumina-w/engineering-standards/.github/workflows/shared-pr-title.yml@v4.3.11
     with:
       runner-label: ubuntu-latest
       dev-standards-ref: v0.6.0
