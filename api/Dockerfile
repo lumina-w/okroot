@@ -19,7 +19,7 @@ ARG PYTHON_VERSION
 
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
-FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS deps
+FROM python:${PYTHON_VERSION}-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS deps
 ARG PYTHON_VERSION
 RUN python -c 'import platform, sys; v, want = platform.python_version(), sys.argv[1]; sys.exit(0 if v == want or v.startswith(want + ".") else f"python image is {v}, .python-version is {want}")' "${PYTHON_VERSION:?PYTHON_VERSION build argument is required}"
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -53,7 +53,7 @@ RUN SECRET_KEY=collectstatic-build-only \
     DJANGO_SETTINGS_MODULE=config.settings.production \
     /opt/venv/bin/python manage.py collectstatic --noinput
 
-FROM python:${PYTHON_VERSION}-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+FROM python:${PYTHON_VERSION}-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runtime
 # wget backs the health checks (this image's and the Compose files'). The
 # only-upgrade line pulls Debian security fixes the pinned base image does not
 # carry yet (libc6 for CVE-2026-136270); drop it once the base digest has them.
